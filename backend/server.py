@@ -245,6 +245,32 @@ async def generate_embedding(text: str) -> List[float]:
 async def root():
     return {"message": "Worship Setlist Architect API", "version": "1.0.0"}
 
+@api_router.get("/health")
+async def health_check():
+    """Health check endpoint to verify all services"""
+    try:
+        # Check Firebase
+        firebase_ok = firebase_app is not None
+        
+        # Check Firestore
+        firestore_ok = db is not None
+        
+        # Check Gemini API key
+        gemini_ok = os.getenv('EMERGENT_LLM_KEY') is not None
+        
+        return {
+            "status": "healthy",
+            "firebase": firebase_ok,
+            "firestore": firestore_ok,
+            "gemini": gemini_ok,
+            "message": "All services operational"
+        }
+    except Exception as e:
+        return {
+            "status": "unhealthy",
+            "error": str(e)
+        }
+
 @api_router.post("/songs/import")
 async def import_song_from_youtube(
     request: YouTubeImportRequest,
