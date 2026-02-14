@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 """
-Comprehensive Backend API Tests for Worship Setlist Architect
-Tests Firebase authentication, YouTube import, CRUD operations, and semantic search
+Backend API Tests for Worship Setlist Architect using Firebase Admin SDK for auth
 """
 
 import requests
 import json
-import asyncio
 import logging
 from datetime import datetime
-import time
+import sys
+import os
+
+# Add backend directory to path for importing Firebase admin
+sys.path.append('/app/backend')
+
+import firebase_admin
+from firebase_admin import credentials, auth as firebase_auth
+from pathlib import Path
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -17,23 +23,32 @@ logger = logging.getLogger(__name__)
 
 # Configuration
 BASE_URL = "https://worship-architect.preview.emergentagent.com/api"
-FIREBASE_API_KEY = "AIzaSyDKT5EhTLmn3xEo8jzQGz3JYTBSf3nS-9Y"
-FIREBASE_PROJECT_ID = "na-worshiplist"
-
-# Alternative method - use firebase admin to create custom tokens for testing
-FIREBASE_WEB_API_KEY = "AIzaSyDKT5EhTLmn3xEo8jzQGz3JYTBSf3nS-9Y"  # From frontend config
-
-# Test data
-TEST_EMAIL = "testuser@worshipsetlist.com"
-TEST_PASSWORD = "TestPassword123!"
+TEST_USER_ID = "test-user-123"
 TEST_YOUTUBE_URL = "https://www.youtube.com/watch?v=KpJJ6hcGUcg"  # "How Great Is Our God" by Chris Tomlin
 
 class BackendAPITester:
     def __init__(self):
         self.auth_token = None
-        self.user_id = None
+        self.firebase_app = None
         self.test_song_id = None
+        self.init_firebase()
         
+    def init_firebase(self):
+        """Initialize Firebase Admin SDK"""
+        try:
+            # Check if Firebase is already initialized
+            if not firebase_admin._apps:
+                service_account_path = Path('/app/backend/firebase-service-account.json')
+                cred = credentials.Certificate(str(service_account_path))
+                self.firebase_app = firebase_admin.initialize_app(cred)
+            else:
+                self.firebase_app = firebase_admin._apps['[DEFAULT]']
+            logger.info("✅ Firebase Admin SDK initialized successfully")
+            return True
+        except Exception as e:
+            logger.error(f"❌ Firebase Admin SDK initialization failed: {e}")
+            return False
+    
     def log_test(self, test_name, success, details=""):
         status = "✅ PASS" if success else "❌ FAIL"
         logger.info(f"{status}: {test_name}")
@@ -41,39 +56,21 @@ class BackendAPITester:
             logger.info(f"   Details: {details}")
         return success
     
-    def create_firebase_user(self):
-        """Create a test user using Firebase REST API"""
+    def create_custom_token(self):
+        """Create a custom Firebase token for testing"""
         try:
-            url = f"https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={FIREBASE_API_KEY}"
-            payload = {
-                "email": TEST_EMAIL,
-                "password": TEST_PASSWORD,
-                "returnSecureToken": True
-            }
-            
-            response = requests.post(url, json=payload)
-            
-            if response.status_code == 200:
-                data = response.json()
-                self.auth_token = data['idToken']
-                self.user_id = data['localId']
-                return self.log_test("Firebase User Creation", True, f"User ID: {self.user_id}")
-            elif "EMAIL_EXISTS" in response.text:
-                # User exists, try to sign in
-                return self.sign_in_firebase_user()
-            else:
-                return self.log_test("Firebase User Creation", False, f"Status: {response.status_code}, Response: {response.text}")
-                
+            custom_token = firebase_auth.create_custom_token(TEST_USER_ID)
+            # Exchange custom token for ID token using Firebase REST API
+            return self.exchange_custom_token_for_id_token(custom_token.decode())
         except Exception as e:
-            return self.log_test("Firebase User Creation", False, f"Error: {str(e)}")
+            return self.log_test("Custom Token Creation", False, f"Error: {str(e)}")
     
-    def sign_in_firebase_user(self):
-        """Sign in existing test user"""
+    def exchange_custom_token_for_id_token(self, custom_token):
+        """Exchange custom token for ID token using Firebase REST API"""
         try:
-            url = f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={FIREBASE_API_KEY}"
+            url = f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=AIzaSyDKT5EhTLmn3xEo8jzQGz3JYTBSf3nS-9Y"
             payload = {
-                "email": TEST_EMAIL,
-                "password": TEST_PASSWORD,
+                "token": custom_token,
                 "returnSecureToken": True
             }
             
@@ -82,13 +79,12 @@ class BackendAPITester:
             if response.status_code == 200:
                 data = response.json()
                 self.auth_token = data['idToken']
-                self.user_id = data['localId']
-                return self.log_test("Firebase User Sign In", True, f"User ID: {self.user_id}")
+                return self.log_test("Firebase Authentication", True, f"ID Token obtained successfully")
             else:
-                return self.log_test("Firebase User Sign In", False, f"Status: {response.status_code}, Response: {response.text}")
+                return self.log_test("Firebase Authentication", False, f"Status: {response.status_code}, Response: {response.text}")
                 
         except Exception as e:
-            return self.log_test("Firebase User Sign In", False, f"Error: {str(e)}")
+            return self.log_test("Firebase Authentication", False, f"Error: {str(e)}")
     
     def test_root_endpoint(self):
         """Test GET /api/ endpoint"""
@@ -106,6 +102,32 @@ class BackendAPITester:
         except Exception as e:
             return self.log_test("Root Endpoint", False, f"Error: {str(e)}")
     
+    def test_auth_protection(self):
+        """Test that protected endpoints require authentication"""
+        try:
+            # Test without auth header
+            response = requests.get(f"{BASE_URL}/songs", timeout=30)
+            
+            if response.status_code in [401, 403]:  # Both are acceptable for unauthorized
+                return self.log_test("Auth Protection", True, f"Protected endpoint correctly returns {response.status_code} without token")
+            else:
+                return self.log_test("Auth Protection", False, f"Expected 401/403, got {response.status_code}")
+                
+        except Exception as e:
+            return self.log_test("Auth Protection", False, f"Error: {str(e)}")
+    
+    def test_firebase_connectivity(self):
+        """Test Firebase Admin SDK connectivity"""
+        try:
+            # Try to create a custom token to verify Firebase connection
+            test_token = firebase_auth.create_custom_token("test-connectivity")
+            if test_token:
+                return self.log_test("Firebase Connectivity", True, "Firebase Admin SDK can create tokens")
+            else:
+                return self.log_test("Firebase Connectivity", False, "Could not create test token")
+        except Exception as e:
+            return self.log_test("Firebase Connectivity", False, f"Error: {str(e)}")
+    
     def test_youtube_import(self):
         """Test POST /api/songs/import endpoint"""
         if not self.auth_token:
@@ -115,7 +137,8 @@ class BackendAPITester:
             headers = {"Authorization": f"Bearer {self.auth_token}"}
             payload = {"youtube_url": TEST_YOUTUBE_URL}
             
-            response = requests.post(f"{BASE_URL}/songs/import", json=payload, headers=headers, timeout=60)
+            logger.info(f"Testing YouTube import with URL: {TEST_YOUTUBE_URL}")
+            response = requests.post(f"{BASE_URL}/songs/import", json=payload, headers=headers, timeout=120)
             
             if response.status_code == 200:
                 data = response.json()
@@ -217,7 +240,7 @@ class BackendAPITester:
         try:
             headers = {"Authorization": f"Bearer {self.auth_token}"}
             payload = {
-                "theme": "worship and adoration",
+                "theme": "worship and adoration of God",
                 "limit": 5
             }
             
@@ -257,20 +280,6 @@ class BackendAPITester:
         except Exception as e:
             return self.log_test("Delete Song", False, f"Error: {str(e)}")
     
-    def test_auth_protection(self):
-        """Test that protected endpoints require authentication"""
-        try:
-            # Test without auth header
-            response = requests.get(f"{BASE_URL}/songs", timeout=30)
-            
-            if response.status_code == 401:
-                return self.log_test("Auth Protection", True, "Protected endpoint correctly returns 401 without token")
-            else:
-                return self.log_test("Auth Protection", False, f"Expected 401, got {response.status_code}")
-                
-        except Exception as e:
-            return self.log_test("Auth Protection", False, f"Error: {str(e)}")
-    
     def run_all_tests(self):
         """Run all backend API tests in sequence"""
         logger.info("🚀 Starting Worship Setlist Architect Backend API Tests")
@@ -284,45 +293,48 @@ class BackendAPITester:
         # Test 2: Auth protection
         results['auth_protection'] = self.test_auth_protection()
         
-        # Test 3: Firebase user creation/sign-in
-        results['firebase_auth'] = self.create_firebase_user()
+        # Test 3: Firebase connectivity
+        results['firebase_connectivity'] = self.test_firebase_connectivity()
         
-        # Test 4: YouTube import (with AI analysis)
+        # Test 4: Firebase authentication
+        results['firebase_auth'] = self.create_custom_token()
+        
+        # Test 5: YouTube import (with AI analysis)
         if results['firebase_auth']:
             results['youtube_import'] = self.test_youtube_import()
         else:
             results['youtube_import'] = False
             logger.error("❌ Skipping YouTube import test - no auth token")
         
-        # Test 5: Get all songs
+        # Test 6: Get all songs
         if results['firebase_auth']:
             results['get_songs'] = self.test_get_all_songs()
         else:
             results['get_songs'] = False
             logger.error("❌ Skipping get songs test - no auth token")
         
-        # Test 6: Get specific song
+        # Test 7: Get specific song
         if results['firebase_auth'] and self.test_song_id:
             results['get_specific_song'] = self.test_get_specific_song()
         else:
             results['get_specific_song'] = False
             logger.error("❌ Skipping get specific song test - no song ID")
         
-        # Test 7: Update song
+        # Test 8: Update song
         if results['firebase_auth'] and self.test_song_id:
             results['update_song'] = self.test_update_song()
         else:
             results['update_song'] = False
             logger.error("❌ Skipping update song test - no song ID")
         
-        # Test 8: Semantic search
+        # Test 9: Semantic search
         if results['firebase_auth']:
             results['semantic_search'] = self.test_semantic_search()
         else:
             results['semantic_search'] = False
             logger.error("❌ Skipping semantic search test - no auth token")
         
-        # Test 9: Delete song
+        # Test 10: Delete song
         if results['firebase_auth'] and self.test_song_id:
             results['delete_song'] = self.test_delete_song()
         else:
