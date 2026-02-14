@@ -20,6 +20,9 @@ BASE_URL = "https://worship-architect.preview.emergentagent.com/api"
 FIREBASE_API_KEY = "AIzaSyDKT5EhTLmn3xEo8jzQGz3JYTBSf3nS-9Y"
 FIREBASE_PROJECT_ID = "na-worshiplist"
 
+# Alternative method - use firebase admin to create custom tokens for testing
+FIREBASE_WEB_API_KEY = "AIzaSyDKT5EhTLmn3xEo8jzQGz3JYTBSf3nS-9Y"  # From frontend config
+
 # Test data
 TEST_EMAIL = "testuser@worshipsetlist.com"
 TEST_PASSWORD = "TestPassword123!"
