@@ -1,0 +1,95 @@
+const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_URL + '/api';
+
+export interface Song {
+  id: string;
+  user_id: string;
+  metadata: {
+    title: string;
+    artist?: string;
+    youtube_url: string;
+    bpm?: number;
+    key?: string;
+    mood?: string;
+    theme?: string;
+    lyrics?: string;
+    description?: string;
+  };
+  created_at: string;
+  updated_at: string;
+}
+
+export class ApiClient {
+  private token: string | null = null;
+
+  setToken(token: string | null) {
+    this.token = token;
+  }
+
+  private async request(endpoint: string, options: RequestInit = {}) {
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    };
+
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+
+    return response.json();
+  }
+
+  async importSong(youtubeUrl: string) {
+    return this.request('/songs/import', {
+      method: 'POST',
+      body: JSON.stringify({ youtube_url: youtubeUrl }),
+    });
+  }
+
+  async getSongs(): Promise<{ songs: Song[] }> {
+    return this.request('/songs');
+  }
+
+  async getSong(songId: string): Promise<Song> {
+    return this.request(`/songs/${songId}`);
+  }
+
+  async updateSong(
+    songId: string,
+    updates: {
+      bpm?: number;
+      key?: string;
+      mood?: string;
+      theme?: string;
+    }
+  ) {
+    return this.request(`/songs/${songId}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async deleteSong(songId: string) {
+    return this.request(`/songs/${songId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async searchByTheme(theme: string, limit: number = 10) {
+    return this.request('/songs/search', {
+      method: 'POST',
+      body: JSON.stringify({ theme, limit }),
+    });
+  }
+}
+
+export const apiClient = new ApiClient();
