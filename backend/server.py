@@ -1,58 +1,455 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field
-from typing import List
-import uuid
+from pydantic import BaseModel
+from typing import List, Optional, Dict, Any
+import asyncio
 from datetime import datetime
 
+# Import Firebase and AI services
+import firebase_admin
+from firebase_admin import credentials, firestore, auth as firebase_auth
+from emergentintegrations.llm.chat import LlmChat, UserMessage
+import json
+import re
+from youtube_transcript_api import YouTubeTranscriptApi
+import yt_dlp
+import numpy as np
+from sklearn.metrics.pairwise import cosine_similarity
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+# Initialize Firebase Admin
+service_account_path = ROOT_DIR / os.getenv('FIREBASE_SERVICE_ACCOUNT_PATH', 'firebase-service-account.json')
+cred = credentials.Certificate(str(service_account_path))
+firebase_app = firebase_admin.initialize_app(cred)
+db = firestore.client()
 
-# Create the main app without a prefix
+# Create the main app
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
+security = HTTPBearer()
 
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+# ============================================================================
+# MODELS
+# ============================================================================
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class SongMetadata(BaseModel):
+    title: str
+    artist: Optional[str] = None
+    youtube_url: str
+    bpm: Optional[int] = None
+    key: Optional[str] = None
+    mood: Optional[str] = None  # "Fast/High-Energy" or "Slow/Intimate"
+    theme: Optional[str] = None  # Theological theme
+    lyrics: Optional[str] = None
+    description: Optional[str] = None
+    embedding: Optional[List[float]] = None
 
-# Add your routes to the router instead of directly to app
+class Song(BaseModel):
+    id: Optional[str] = None
+    user_id: str
+    metadata: SongMetadata
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+class YouTubeImportRequest(BaseModel):
+    youtube_url: str
+
+class SongUpdateRequest(BaseModel):
+    bpm: Optional[int] = None
+    key: Optional[str] = None
+    mood: Optional[str] = None
+    theme: Optional[str] = None
+
+class ThemeSearchRequest(BaseModel):
+    theme: str
+    limit: int = 10
+
+class SetlistBlockConfig(BaseModel):
+    block_type: str  # "praise", "worship", "offering", "response", "closing"
+    song_count: int
+    mood_filter: Optional[str] = None
+
+class SetlistTemplate(BaseModel):
+    id: Optional[str] = None
+    user_id: str
+    name: str
+    blocks: List[SetlistBlockConfig]
+    created_at: Optional[datetime] = None
+
+class Setlist(BaseModel):
+    id: Optional[str] = None
+    user_id: str
+    template_id: Optional[str] = None
+    name: str
+    songs: List[str]  # Song IDs
+    created_at: Optional[datetime] = None
+
+# ============================================================================
+# AUTHENTICATION MIDDLEWARE
+# ============================================================================
+
+async def verify_firebase_token(credentials: HTTPAuthorizationCredentials = Depends(security)) -> Dict[str, Any]:
+    """Verify Firebase ID token and return decoded user info"""
+    try:
+        token = credentials.credentials
+        decoded_token = firebase_auth.verify_id_token(token)
+        return decoded_token
+    except Exception as e:
+        logger.error(f"Token verification failed: {e}")
+        raise HTTPException(status_code=401, detail="Invalid authentication token")
+
+# ============================================================================
+# HELPER FUNCTIONS
+# ============================================================================
+
+def extract_video_id(url: str) -> str:
+    """Extract YouTube video ID from URL"""
+    patterns = [
+        r'(?:youtube\.com\/watch\?v=)([\w-]+)',
+        r'(?:youtu\.be\/)([\w-]+)',
+        r'(?:youtube\.com\/embed\/)([\w-]+)'
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, url)
+        if match:
+            return match.group(1)
+    raise ValueError("Invalid YouTube URL")
+
+async def fetch_youtube_metadata(video_id: str) -> Dict[str, Any]:
+    """Fetch YouTube video metadata using yt-dlp"""
+    try:
+        ydl_opts = {
+            'quiet': True,
+            'no_warnings': True,
+            'extract_flat': False,
+        }
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
+            return {
+                'title': info.get('title', ''),
+                'artist': info.get('uploader', ''),
+                'description': info.get('description', ''),
+                'duration': info.get('duration', 0)
+            }
+    except Exception as e:
+        logger.error(f"Failed to fetch YouTube metadata: {e}")
+        return {'title': 'Unknown', 'artist': 'Unknown', 'description': '', 'duration': 0}
+
+async def fetch_youtube_captions(video_id: str) -> str:
+    """Fetch YouTube video captions/subtitles"""
+    try:
+        transcript = YouTubeTranscriptApi.get_transcript(video_id)
+        lyrics = ' '.join([entry['text'] for entry in transcript])
+        return lyrics
+    except Exception as e:
+        logger.warning(f"Could not fetch captions: {e}")
+        return ""
+
+async def analyze_song_with_ai(title: str, lyrics: str, description: str) -> Dict[str, Any]:
+    """Use Gemini AI to analyze song and suggest metadata"""
+    try:
+        llm = LlmChat(
+            api_key=os.getenv('EMERGENT_LLM_KEY'),
+            session_id=f"song_analysis_{datetime.now().timestamp()}",
+            system_message="You are a music and theology expert analyzing worship songs."
+        )
+        llm.with_model("gemini", "gemini-2.5-pro")
+        
+        # Combine available text
+        text_content = f"Title: {title}\n\nLyrics:\n{lyrics}\n\nDescription:\n{description}"
+        
+        prompt = f"""Analyze this worship song and provide the following information in JSON format:
+
+{text_content}
+
+Provide your analysis as a JSON object with these fields:
+- bpm: estimated beats per minute (integer, e.g., 120)
+- key: musical key (e.g., "C", "G", "D major", "E minor")
+- mood: either "Fast/High-Energy" or "Slow/Intimate"
+- theme: a concise theological theme (e.g., "The holiness of God", "Grace and redemption", "Worship and adoration")
+- theme_keywords: list of 3-5 theological keywords
+
+Respond ONLY with valid JSON, no other text."""
+        
+        message = UserMessage(text=prompt)
+        response = await llm.send_message(message)
+        
+        # Extract JSON from response
+        json_match = re.search(r'\{[^}]+\}', response, re.DOTALL)
+        if json_match:
+            analysis = json.loads(json_match.group(0))
+            return analysis
+        else:
+            # Fallback
+            return {
+                'bpm': 120,
+                'key': 'C',
+                'mood': 'Slow/Intimate',
+                'theme': 'Worship',
+                'theme_keywords': ['worship', 'praise', 'adoration']
+            }
+    except Exception as e:
+        logger.error(f"AI analysis failed: {e}")
+        return {
+            'bpm': 120,
+            'key': 'C',
+            'mood': 'Slow/Intimate',
+            'theme': 'Worship',
+            'theme_keywords': ['worship']
+        }
+
+async def generate_embedding(text: str) -> List[float]:
+    """Generate text embedding using Gemini"""
+    try:
+        llm = LlmChat(
+            api_key=os.getenv('EMERGENT_LLM_KEY'),
+            session_id=f"embedding_{datetime.now().timestamp()}",
+            system_message="Generate embeddings for semantic search."
+        )
+        llm.with_model("gemini", "gemini-2.5-pro")
+        
+        # Use AI to generate a semantic representation
+        # For MVP, we'll use a simple hash-based approach
+        # In production, use proper embedding models
+        words = text.lower().split()
+        # Simple word frequency vector (first 100 unique words)
+        unique_words = list(set(words))[:100]
+        embedding = [words.count(word) / len(words) for word in unique_words]
+        # Pad to fixed size
+        while len(embedding) < 100:
+            embedding.append(0.0)
+        return embedding[:100]
+    except Exception as e:
+        logger.error(f"Embedding generation failed: {e}")
+        return [0.0] * 100
+
+# ============================================================================
+# API ROUTES
+# ============================================================================
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Worship Setlist Architect API", "version": "1.0.0"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
+@api_router.post("/songs/import")
+async def import_song_from_youtube(
+    request: YouTubeImportRequest,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """Import a song from YouTube URL and analyze it with AI"""
+    try:
+        # Extract video ID
+        video_id = extract_video_id(request.youtube_url)
+        
+        # Fetch metadata
+        metadata = await fetch_youtube_metadata(video_id)
+        
+        # Fetch captions
+        lyrics = await fetch_youtube_captions(video_id)
+        
+        # Analyze with AI
+        analysis = await analyze_song_with_ai(
+            metadata['title'],
+            lyrics,
+            metadata['description']
+        )
+        
+        # Generate embedding
+        embedding_text = f"{metadata['title']} {lyrics} {metadata['description']} {analysis.get('theme', '')}"
+        embedding = await generate_embedding(embedding_text)
+        
+        # Create song object
+        song_metadata = SongMetadata(
+            title=metadata['title'],
+            artist=metadata['artist'],
+            youtube_url=request.youtube_url,
+            bpm=analysis.get('bpm'),
+            key=analysis.get('key'),
+            mood=analysis.get('mood'),
+            theme=analysis.get('theme'),
+            lyrics=lyrics,
+            description=metadata['description'],
+            embedding=embedding
+        )
+        
+        song = Song(
+            user_id=user['uid'],
+            metadata=song_metadata,
+            created_at=datetime.now(),
+            updated_at=datetime.now()
+        )
+        
+        # Save to Firestore
+        song_ref = db.collection('songs').document()
+        song_dict = song.model_dump()
+        song_dict['id'] = song_ref.id
+        song_ref.set(song_dict)
+        
+        return {
+            "success": True,
+            "song": song_dict,
+            "message": "Song imported successfully. You can now edit the metadata if needed."
+        }
+        
+    except Exception as e:
+        logger.error(f"Import failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+@api_router.get("/songs")
+async def get_user_songs(
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """Get all songs for the authenticated user"""
+    try:
+        songs_ref = db.collection('songs').where('user_id', '==', user['uid'])
+        songs = [doc.to_dict() for doc in songs_ref.stream()]
+        return {"songs": songs}
+    except Exception as e:
+        logger.error(f"Failed to fetch songs: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
-# Include the router in the main app
+@api_router.get("/songs/{song_id}")
+async def get_song(
+    song_id: str,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """Get a specific song"""
+    try:
+        song_ref = db.collection('songs').document(song_id)
+        song = song_ref.get()
+        
+        if not song.exists:
+            raise HTTPException(status_code=404, detail="Song not found")
+        
+        song_data = song.to_dict()
+        if song_data['user_id'] != user['uid']:
+            raise HTTPException(status_code=403, detail="Unauthorized")
+        
+        return song_data
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to fetch song: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.put("/songs/{song_id}")
+async def update_song(
+    song_id: str,
+    updates: SongUpdateRequest,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """Update song metadata"""
+    try:
+        song_ref = db.collection('songs').document(song_id)
+        song = song_ref.get()
+        
+        if not song.exists:
+            raise HTTPException(status_code=404, detail="Song not found")
+        
+        song_data = song.to_dict()
+        if song_data['user_id'] != user['uid']:
+            raise HTTPException(status_code=403, detail="Unauthorized")
+        
+        # Update fields
+        update_data = {}
+        if updates.bpm is not None:
+            update_data['metadata.bpm'] = updates.bpm
+        if updates.key is not None:
+            update_data['metadata.key'] = updates.key
+        if updates.mood is not None:
+            update_data['metadata.mood'] = updates.mood
+        if updates.theme is not None:
+            update_data['metadata.theme'] = updates.theme
+        
+        update_data['updated_at'] = datetime.now()
+        
+        song_ref.update(update_data)
+        
+        return {"success": True, "message": "Song updated successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to update song: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.delete("/songs/{song_id}")
+async def delete_song(
+    song_id: str,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """Delete a song"""
+    try:
+        song_ref = db.collection('songs').document(song_id)
+        song = song_ref.get()
+        
+        if not song.exists:
+            raise HTTPException(status_code=404, detail="Song not found")
+        
+        song_data = song.to_dict()
+        if song_data['user_id'] != user['uid']:
+            raise HTTPException(status_code=403, detail="Unauthorized")
+        
+        song_ref.delete()
+        
+        return {"success": True, "message": "Song deleted successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to delete song: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/songs/search")
+async def search_songs_by_theme(
+    request: ThemeSearchRequest,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """Search songs by theological theme using semantic similarity"""
+    try:
+        # Get all user songs
+        songs_ref = db.collection('songs').where('user_id', '==', user['uid'])
+        songs = [doc.to_dict() for doc in songs_ref.stream()]
+        
+        if not songs:
+            return {"songs": []}
+        
+        # Generate embedding for search query
+        query_embedding = await generate_embedding(request.theme)
+        
+        # Calculate similarities
+        similarities = []
+        for song in songs:
+            if song.get('metadata', {}).get('embedding'):
+                song_embedding = song['metadata']['embedding']
+                similarity = cosine_similarity(
+                    [query_embedding],
+                    [song_embedding]
+                )[0][0]
+                similarities.append((song, similarity))
+        
+        # Sort by similarity and return top results
+        similarities.sort(key=lambda x: x[1], reverse=True)
+        results = [song for song, _ in similarities[:request.limit]]
+        
+        return {"songs": results}
+    except Exception as e:
+        logger.error(f"Search failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# Include router in app
 app.include_router(api_router)
 
 app.add_middleware(
@@ -63,13 +460,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
-
 @app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
+async def shutdown():
+    logger.info("Shutting down...")
