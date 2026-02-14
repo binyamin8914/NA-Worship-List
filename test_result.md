@@ -276,16 +276,18 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Firebase Admin SDK initialization"
     - "YouTube song import endpoint"
-    - "Gemini AI song analysis"
+    - "Song CRUD endpoints" 
+    - "Semantic search by theme"
+  stuck_tasks:
+    - "YouTube song import endpoint"
     - "Song CRUD endpoints"
     - "Semantic search by theme"
-    - "Firebase Auth token verification"
-  stuck_tasks: []
-  test_all: true
-  test_priority: "high_first"
+  test_all: false
+  test_priority: "stuck_first"
 
 agent_communication:
   - agent: "main"
     message: "Phase 1 complete: Core backend with Firebase + Gemini AI integration. All endpoints implemented with authentication. Testing needed to verify: 1) Firebase connection, 2) YouTube import with AI analysis, 3) Semantic search, 4) CRUD operations. Note: Frontend UI is implemented but backend API testing should be done first before testing full flow."
+  - agent: "testing"
+    message: "Backend infrastructure testing complete. CRITICAL BLOCKER: Firebase authentication token exchange failing - Firebase API key (AIzaSyDKT5EhTLmn3xEo8jzQGz3JYTBSf3nS-9Y) validation fails when converting custom tokens to ID tokens via identitytoolkit.googleapis.com. Core infrastructure working: ✅ Backend service healthy, ✅ Firebase Admin SDK initialized, ✅ All dependencies installed (yt-dlp, youtube-transcript-api, emergentintegrations), ✅ Authentication protection active, ✅ AI integration configured. Cannot test YouTube import, CRUD operations, or semantic search without valid authentication tokens. Main agent needs to investigate Firebase project API key configuration or use alternative authentication method for testing."
