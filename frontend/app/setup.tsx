@@ -157,30 +157,18 @@ export default function SetupScreen() {
         />
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>{Texts.setup.offering}</Text>
-        <View style={styles.toggleRow}>
-          {[0, 1, 2].map((value) => (
-            <TouchableOpacity
-              key={value}
-              style={[
-                styles.toggleButton,
-                offering === value && styles.toggleButtonActive,
-                offering === value && { backgroundColor: BlockColors.ofrenda },
-              ]}
-              onPress={() => setOffering(value)}
-            >
-              <Text
-                style={[
-                  styles.toggleButtonText,
-                  offering === value && styles.toggleButtonTextActive,
-                ]}
-              >
-                {value}
-              </Text>
-            </TouchableOpacity>
-          ))}
+      {/* Bloque: Ofrenda */}
+      <View style={styles.compactSection}>
+        <View style={styles.blockRow}>
+          <View style={[styles.blockIndicator, { backgroundColor: BlockColors.ofrenda }]} />
+          <Text style={styles.blockTitle}>{Texts.setup.offering}</Text>
         </View>
+        <SegmentedControl
+          options={[0, 1, 2]}
+          value={offering}
+          onChange={setOffering}
+          color={BlockColors.ofrenda}
+        />
       </View>
 
       <View style={styles.section}>
