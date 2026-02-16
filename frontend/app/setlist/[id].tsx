@@ -193,7 +193,7 @@ export default function SetlistScreen() {
                 style={styles.removeSongButton}
                 onPress={() => handleRemoveSong(block.type, index)}
               >
-                <Ionicons name=\"close-circle\" size={24} color={QuadrangularTheme.error} />
+                <Ionicons name="close-circle" size={24} color={QuadrangularTheme.error} />
               </TouchableOpacity>
             </View>
 
@@ -201,13 +201,13 @@ export default function SetlistScreen() {
             <View style={styles.songMetadata}>
               {song.metadata.key && (
                 <View style={[styles.metadataBadge, { backgroundColor: block.color }]}>
-                  <Ionicons name=\"musical-note\" size={12} color=\"#fff\" />
+                  <Ionicons name="musical-note" size={12} color="#fff" />
                   <Text style={styles.metadataText}>{song.metadata.key}</Text>
                 </View>
               )}
               {song.metadata.bpm && (
                 <View style={styles.metadataBadge}>
-                  <Ionicons name=\"pulse\" size={12} color={QuadrangularTheme.text.secondary} />
+                  <Ionicons name="pulse" size={12} color={QuadrangularTheme.text.secondary} />
                   <Text style={styles.metadataText}>{song.metadata.bpm} BPM</Text>
                 </View>
               )}
@@ -215,15 +215,15 @@ export default function SetlistScreen() {
           </View>
         ))}
 
-        {/* Bot\u00f3n para agregar canci\u00f3n */}
+        {/* Botón para agregar canción */}
         {block.songs.length < block.maxSongs && (
           <TouchableOpacity
             style={[styles.addSongButton, { borderColor: block.color }]}
             onPress={() => handleAddSong(block)}
           >
-            <Ionicons name=\"add-circle\" size={32} color={block.color} />
+            <Ionicons name="add-circle" size={32} color={block.color} />
             <Text style={[styles.addSongText, { color: block.color }]}>
-              Agregar Canci\u00f3n
+              Agregar Canción
             </Text>
           </TouchableOpacity>
         )}
