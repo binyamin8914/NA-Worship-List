@@ -701,10 +701,26 @@ async def save_setlist(
 async def get_user_setlists(user: Dict[str, Any] = Depends(verify_firebase_token)):
     """Get all setlists for the authenticated user"""
     try:
-        setlists_ref = db.collection('setlists').where('user_id', '==', user['uid'])
-        setlists = [doc.to_dict() for doc in setlists_ref.stream()]
-        # Sort by created_at descending (newest first)
-        setlists.sort(key=lambda x: x.get('created_at', datetime.min), reverse=True)
+        # Simple query without ordering (Firestore doesn't need index for single field where)
+        setlists_ref = db.collection('setlists').where(filter=FieldFilter('user_id', '==', user['uid']))
+        setlists = []
+        for doc in setlists_ref.stream():
+            data = doc.to_dict()
+            # Convert Firestore timestamp to ISO string for JSON serialization
+            if data.get('created_at'):
+                try:
+                    data['created_at'] = data['created_at'].isoformat() if hasattr(data['created_at'], 'isoformat') else str(data['created_at'])
+                except:
+                    data['created_at'] = str(data['created_at'])
+            if data.get('updated_at'):
+                try:
+                    data['updated_at'] = data['updated_at'].isoformat() if hasattr(data['updated_at'], 'isoformat') else str(data['updated_at'])
+                except:
+                    data['updated_at'] = str(data['updated_at'])
+            setlists.append(data)
+        
+        # Sort by created_at descending (newest first) in Python
+        setlists.sort(key=lambda x: x.get('created_at', ''), reverse=True)
         return {"setlists": setlists}
     except Exception as e:
         logger.error(f"Failed to fetch setlists: {e}")
