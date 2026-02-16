@@ -293,31 +293,36 @@ export default function SetlistScreen() {
       const token = await getIdToken();
       if (token) {
         apiClient.setToken(token);
-        // TODO: Implementar endpoint de guardar
-        console.log('Guardando lista:', {
+        
+        const setlistData = {
           name: listName,
-          theme: params.theme,
+          theme: params.theme as string || '',
           blocks: blocks.map((b) => ({
             type: b.type,
             songs: b.songs.map((s) => s.id),
           })),
-        });
+        };
+        
+        const response = await apiClient.saveSetlist(setlistData);
+        
+        if (response.success) {
+          Alert.alert(
+            'Éxito',
+            `Lista "${listName}" guardada correctamente`,
+            [
+              {
+                text: 'OK',
+                onPress: () => router.replace('/(tabs)/planner'),
+              },
+            ]
+          );
+          setShowSaveModal(false);
+        } else {
+          Alert.alert('Error', 'No se pudo guardar la lista');
+        }
       }
-
-      Alert.alert(
-        'Éxito',
-        `Lista "${listName}" guardada correctamente`,
-        [
-          {
-            text: 'OK',
-            onPress: () => router.replace('/(tabs)/library'),
-          },
-        ]
-      );
-
-      setShowSaveModal(false);
     } catch (error: any) {
-      Alert.alert('Error', 'No se pudo guardar la lista');
+      Alert.alert('Error', error.message || 'No se pudo guardar la lista');
     } finally {
       setSaving(false);
     }
