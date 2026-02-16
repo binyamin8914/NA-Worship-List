@@ -13,6 +13,7 @@ from datetime import datetime
 # Import Firebase and AI services
 import firebase_admin
 from firebase_admin import credentials, firestore, auth as firebase_auth
+from google.cloud.firestore_v1.base_query import FieldFilter
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 import json
 import re
