@@ -8,6 +8,8 @@ import {
   Modal,
   ActivityIndicator,
   Alert,
+  TextInput,
+  FlatList,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +25,24 @@ interface SetlistBlock {
   maxSongs: number;
 }
 
+interface YouTubeVideo {
+  id: string;
+  title: string;
+  channel: string;
+  url: string;
+}
+
+interface SpotifyTrack {
+  id: string;
+  name: string;
+  artists: { name: string }[];
+  album: { name: string; images: { url: string }[] };
+  preview_url: string | null;
+  external_urls: { spotify: string };
+}
+
+type SuggestionTab = 'youtube' | 'spotify' | 'biblioteca';
+
 export default function SetlistScreen() {
   const params = useLocalSearchParams();
   const router = useRouter();
@@ -32,8 +52,18 @@ export default function SetlistScreen() {
   const [loading, setLoading] = useState(true);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [currentBlock, setCurrentBlock] = useState<SetlistBlock | null>(null);
-  const [suggestions, setSuggestions] = useState<Song[]>([]);
+  
+  // Suggestions state
+  const [activeTab, setActiveTab] = useState<SuggestionTab>('biblioteca');
+  const [librarySongs, setLibrarySongs] = useState<Song[]>([]);
+  const [youtubeResults, setYoutubeResults] = useState<YouTubeVideo[]>([]);
+  const [spotifyConnected, setSpotifyConnected] = useState(false);
+  const [spotifyPlaylists, setSpotifyPlaylists] = useState<any[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [importing, setImporting] = useState(false);
+  
+  // Save modal state
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [listName, setListName] = useState('');
   const [saving, setSaving] = useState(false);
@@ -45,7 +75,6 @@ export default function SetlistScreen() {
   const initializeBlocks = () => {
     const newBlocks: SetlistBlock[] = [];
 
-    // Bloque de Rápidas
     if (params.fastSongs) {
       newBlocks.push({
         type: 'rapidas',
@@ -56,7 +85,6 @@ export default function SetlistScreen() {
       });
     }
 
-    // Bloque de Ofrenda
     if (params.offering && parseInt(params.offering as string) > 0) {
       newBlocks.push({
         type: 'ofrenda',
@@ -67,7 +95,6 @@ export default function SetlistScreen() {
       });
     }
 
-    // Bloque de Lentas
     if (params.slowSongs) {
       newBlocks.push({
         type: 'lentas',
@@ -78,7 +105,6 @@ export default function SetlistScreen() {
       });
     }
 
-    // Bloque Final
     if (params.closingSong === 'true' || params.closingSong === true) {
       newBlocks.push({
         type: 'final',
@@ -96,14 +122,19 @@ export default function SetlistScreen() {
   const handleAddSong = async (block: SetlistBlock) => {
     setCurrentBlock(block);
     setShowSuggestions(true);
-    setLoadingSuggestions(true);
+    setActiveTab('biblioteca');
+    setSearchQuery('');
+    loadLibrarySongs(block);
+    checkSpotifyStatus();
+  };
 
+  const loadLibrarySongs = async (block: SetlistBlock) => {
+    setLoadingSuggestions(true);
     try {
       const token = await getIdToken();
       if (token) {
         apiClient.setToken(token);
         
-        // Determinar el mood según el tipo de bloque
         let moodFilter = '';
         if (block.type === 'rapidas') {
           moodFilter = 'Fast/High-Energy';
@@ -111,28 +142,91 @@ export default function SetlistScreen() {
           moodFilter = 'Slow/Intimate';
         }
 
-        // Buscar canciones por tema y mood
-        const response = await apiClient.searchByTheme(
-          params.theme as string || 'adoración',
-          10
-        );
-
-        // Filtrar por mood si es necesario
+        const response = await apiClient.getSongs();
         let filteredSongs = response.songs;
+        
         if (moodFilter) {
           filteredSongs = filteredSongs.filter(
             (song: Song) => song.metadata.mood === moodFilter
           );
         }
 
-        setSuggestions(filteredSongs);
+        setLibrarySongs(filteredSongs);
       }
     } catch (error: any) {
-      console.error('Error cargando sugerencias:', error);
-      Alert.alert('Error', 'No se pudieron cargar sugerencias');
-      setSuggestions([]);
+      console.error('Error cargando biblioteca:', error);
+      setLibrarySongs([]);
     } finally {
       setLoadingSuggestions(false);
+    }
+  };
+
+  const checkSpotifyStatus = async () => {
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const response = await apiClient.getSpotifyStatus();
+        setSpotifyConnected(response.connected);
+        
+        if (response.connected) {
+          loadSpotifyPlaylists();
+        }
+      }
+    } catch (error) {
+      setSpotifyConnected(false);
+    }
+  };
+
+  const loadSpotifyPlaylists = async () => {
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const response = await apiClient.getSpotifyPlaylists();
+        setSpotifyPlaylists(response.playlists || []);
+      }
+    } catch (error) {
+      console.error('Error cargando playlists:', error);
+    }
+  };
+
+  const handleSearchYouTube = async () => {
+    if (!searchQuery.trim()) return;
+    
+    setLoadingSuggestions(true);
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const response = await apiClient.searchYouTube(searchQuery, 15);
+        setYoutubeResults(response.videos || []);
+      }
+    } catch (error: any) {
+      Alert.alert('Error', 'No se pudo buscar en YouTube');
+      setYoutubeResults([]);
+    } finally {
+      setLoadingSuggestions(false);
+    }
+  };
+
+  const handleImportFromYouTube = async (video: YouTubeVideo) => {
+    setImporting(true);
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const response = await apiClient.importSong(video.url);
+        
+        if (response.song) {
+          handleSelectSong(response.song);
+          Alert.alert('Éxito', `"${video.title}" importado y agregado`);
+        }
+      }
+    } catch (error: any) {
+      Alert.alert('Error', 'No se pudo importar la canción');
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -196,23 +290,27 @@ export default function SetlistScreen() {
 
     setSaving(true);
     try {
-      // TODO: Guardar en Firestore
-      console.log('Guardando lista:', {
-        name: listName,
-        theme: params.theme,
-        blocks: blocks.map((b) => ({
-          type: b.type,
-          songs: b.songs.map((s) => s.id),
-        })),
-      });
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        // TODO: Implementar endpoint de guardar
+        console.log('Guardando lista:', {
+          name: listName,
+          theme: params.theme,
+          blocks: blocks.map((b) => ({
+            type: b.type,
+            songs: b.songs.map((s) => s.id),
+          })),
+        });
+      }
 
       Alert.alert(
-        '¡Éxito!',
+        'Éxito',
         `Lista "${listName}" guardada correctamente`,
         [
           {
-            text: 'Ver Mis Listas',
-            onPress: () => router.replace('/(tabs)/planner'),
+            text: 'OK',
+            onPress: () => router.replace('/(tabs)/library'),
           },
         ]
       );
@@ -238,7 +336,7 @@ export default function SetlistScreen() {
         {block.songs.map((song, index) => (
           <View key={index} style={styles.songCard}>
             <View style={styles.songCardHeader}>
-              <Ionicons name="musical-note" size={24} color={block.color} />
+              <Ionicons name="musical-note" size={20} color={block.color} />
               <View style={styles.songCardInfo}>
                 <Text style={styles.songCardTitle} numberOfLines={1}>
                   {song.metadata.title}
@@ -253,20 +351,18 @@ export default function SetlistScreen() {
                 style={styles.removeSongButton}
                 onPress={() => handleRemoveSong(block.type, index)}
               >
-                <Ionicons name="close-circle" size={24} color={QuadrangularTheme.error} />
+                <Ionicons name="close-circle" size={22} color={QuadrangularTheme.error} />
               </TouchableOpacity>
             </View>
 
             <View style={styles.songMetadata}>
               {song.metadata.key && (
                 <View style={[styles.metadataBadge, { backgroundColor: block.color }]}>
-                  <Ionicons name="musical-note" size={12} color="#fff" />
-                  <Text style={styles.metadataText}>{song.metadata.key}</Text>
+                  <Text style={[styles.metadataText, { color: '#fff' }]}>{song.metadata.key}</Text>
                 </View>
               )}
               {song.metadata.bpm && (
                 <View style={styles.metadataBadge}>
-                  <Ionicons name="pulse" size={12} color={QuadrangularTheme.text.secondary} />
                   <Text style={styles.metadataText}>{song.metadata.bpm} BPM</Text>
                 </View>
               )}
@@ -279,13 +375,171 @@ export default function SetlistScreen() {
             style={[styles.addSongButton, { borderColor: block.color }]}
             onPress={() => handleAddSong(block)}
           >
-            <Ionicons name="add-circle" size={32} color={block.color} />
+            <Ionicons name="add-circle" size={28} color={block.color} />
             <Text style={[styles.addSongText, { color: block.color }]}>
               Agregar Canción
             </Text>
           </TouchableOpacity>
         )}
       </View>
+    </View>
+  );
+
+  const renderTabButton = (tab: SuggestionTab, label: string, icon: string) => (
+    <TouchableOpacity
+      style={[
+        styles.tabButton,
+        activeTab === tab && styles.tabButtonActive,
+        activeTab === tab && { borderBottomColor: currentBlock?.color || QuadrangularTheme.purple },
+      ]}
+      onPress={() => setActiveTab(tab)}
+    >
+      <Ionicons
+        name={icon as any}
+        size={18}
+        color={activeTab === tab ? (currentBlock?.color || QuadrangularTheme.purple) : QuadrangularTheme.text.secondary}
+      />
+      <Text
+        style={[
+          styles.tabButtonText,
+          activeTab === tab && { color: currentBlock?.color || QuadrangularTheme.purple },
+        ]}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+
+  const renderLibraryTab = () => (
+    <ScrollView contentContainerStyle={styles.tabContent}>
+      {loadingSuggestions ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={QuadrangularTheme.purple} />
+          <Text style={styles.loadingText}>Cargando biblioteca...</Text>
+        </View>
+      ) : librarySongs.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Ionicons name="library-outline" size={48} color={QuadrangularTheme.text.disabled} />
+          <Text style={styles.emptyText}>Biblioteca vacía</Text>
+          <Text style={styles.emptySubtext}>Importa canciones desde YouTube</Text>
+        </View>
+      ) : (
+        librarySongs.map((song, index) => (
+          <TouchableOpacity
+            key={index}
+            style={styles.songItem}
+            onPress={() => handleSelectSong(song)}
+          >
+            <Ionicons name="musical-note" size={24} color={currentBlock?.color} />
+            <View style={styles.songItemInfo}>
+              <Text style={styles.songItemTitle} numberOfLines={1}>{song.metadata.title}</Text>
+              <Text style={styles.songItemArtist} numberOfLines={1}>
+                {song.metadata.artist || 'Artista desconocido'}
+              </Text>
+            </View>
+            <Ionicons name="add-circle" size={28} color={currentBlock?.color} />
+          </TouchableOpacity>
+        ))
+      )}
+    </ScrollView>
+  );
+
+  const renderYouTubeTab = () => (
+    <View style={styles.tabContentContainer}>
+      <View style={styles.searchContainer}>
+        <Ionicons name="logo-youtube" size={20} color="#ff0000" />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Buscar en YouTube Music..."
+          placeholderTextColor={QuadrangularTheme.text.disabled}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onSubmitEditing={handleSearchYouTube}
+          returnKeyType="search"
+        />
+        <TouchableOpacity onPress={handleSearchYouTube} disabled={loadingSuggestions}>
+          {loadingSuggestions ? (
+            <ActivityIndicator size="small" color={QuadrangularTheme.purple} />
+          ) : (
+            <Ionicons name="search" size={24} color={QuadrangularTheme.purple} />
+          )}
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.tabContent}>
+        {youtubeResults.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="videocam-outline" size={48} color={QuadrangularTheme.text.disabled} />
+            <Text style={styles.emptyText}>Busca canciones</Text>
+            <Text style={styles.emptySubtext}>Escribe el nombre de una canción y presiona buscar</Text>
+          </View>
+        ) : (
+          youtubeResults.map((video) => (
+            <TouchableOpacity
+              key={video.id}
+              style={styles.songItem}
+              onPress={() => handleImportFromYouTube(video)}
+              disabled={importing}
+            >
+              <Ionicons name="logo-youtube" size={24} color="#ff0000" />
+              <View style={styles.songItemInfo}>
+                <Text style={styles.songItemTitle} numberOfLines={1}>{video.title}</Text>
+                <Text style={styles.songItemArtist} numberOfLines={1}>{video.channel}</Text>
+              </View>
+              {importing ? (
+                <ActivityIndicator size="small" color={QuadrangularTheme.purple} />
+              ) : (
+                <Ionicons name="download-outline" size={24} color={currentBlock?.color} />
+              )}
+            </TouchableOpacity>
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+
+  const renderSpotifyTab = () => (
+    <View style={styles.tabContentContainer}>
+      {!spotifyConnected ? (
+        <View style={styles.connectContainer}>
+          <Ionicons name="logo-spotify" size={64} color="#1DB954" style={{ marginBottom: 16 }} />
+          <Text style={styles.connectTitle}>Conecta tu Spotify</Text>
+          <Text style={styles.connectSubtitle}>
+            Ve a tu Perfil para conectar tu cuenta de Spotify y acceder a tus playlists
+          </Text>
+          <TouchableOpacity
+            style={styles.connectButton}
+            onPress={() => {
+              setShowSuggestions(false);
+              router.push('/(tabs)/profile');
+            }}
+          >
+            <Text style={styles.connectButtonText}>Ir a Perfil</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={styles.tabContent}>
+          <Text style={styles.sectionTitle}>Tus Playlists</Text>
+          {spotifyPlaylists.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>No hay playlists</Text>
+            </View>
+          ) : (
+            spotifyPlaylists.map((playlist) => (
+              <View key={playlist.id} style={styles.playlistItem}>
+                <Ionicons name="list" size={24} color="#1DB954" />
+                <View style={styles.songItemInfo}>
+                  <Text style={styles.songItemTitle} numberOfLines={1}>{playlist.name}</Text>
+                  <Text style={styles.songItemArtist} numberOfLines={1}>
+                    {playlist.tracks?.total || 0} canciones
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={24} color={QuadrangularTheme.text.secondary} />
+              </View>
+            ))
+          )}
+        </ScrollView>
+      )}
     </View>
   );
 
@@ -296,6 +550,29 @@ export default function SetlistScreen() {
       presentationStyle="pageSheet"
       onRequestClose={() => setShowSuggestions(false)}
     >
+      <View style={styles.modalContainer}>
+        <View style={styles.modalHeader}>
+          <TouchableOpacity onPress={() => setShowSuggestions(false)}>
+            <Ionicons name="close" size={28} color={QuadrangularTheme.text.primary} />
+          </TouchableOpacity>
+          <Text style={styles.modalTitle}>Agregar Canción</Text>
+          <View style={{ width: 28 }} />
+        </View>
+
+        {/* Tab Buttons */}
+        <View style={styles.tabsContainer}>
+          {renderTabButton('youtube', 'YouTube', 'logo-youtube')}
+          {renderTabButton('spotify', 'Spotify', 'logo-spotify')}
+          {renderTabButton('biblioteca', 'Biblioteca', 'library')}
+        </View>
+
+        {/* Tab Content */}
+        {activeTab === 'biblioteca' && renderLibraryTab()}
+        {activeTab === 'youtube' && renderYouTubeTab()}
+        {activeTab === 'spotify' && renderSpotifyTab()}
+      </View>
+    </Modal>
+  );
 
   const renderSaveModal = () => (
     <Modal
@@ -344,93 +621,6 @@ export default function SetlistScreen() {
       </View>
     </Modal>
   );
-      <View style={styles.modalContainer}>
-        <View style={styles.modalHeader}>
-          <TouchableOpacity onPress={() => setShowSuggestions(false)}>
-            <Ionicons name="close" size={28} color={QuadrangularTheme.text.primary} />
-          </TouchableOpacity>
-          <Text style={styles.modalTitle}>
-            {Texts.suggestions.title}
-          </Text>
-          <View style={{ width: 28 }} />
-        </View>
-
-        {loadingSuggestions ? (
-          <View style={styles.modalLoading}>
-            <ActivityIndicator size="large" color={QuadrangularTheme.purple} />
-            <Text style={styles.loadingText}>Buscando canciones...</Text>
-          </View>
-        ) : (
-          <ScrollView contentContainerStyle={styles.suggestionsContent}>
-            {suggestions.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Ionicons name="search-outline" size={64} color={QuadrangularTheme.text.disabled} />
-                <Text style={styles.emptyText}>No hay sugerencias</Text>
-                <Text style={styles.emptySubtext}>
-                  Importa más canciones a tu biblioteca
-                </Text>
-              </View>
-            ) : (
-              suggestions.map((song, index) => (
-                <TouchableOpacity
-                  key={index}
-                  style={styles.suggestionCard}
-                  onPress={() => handleSelectSong(song)}
-                >
-                  <View style={styles.suggestionCardHeader}>
-                    <Ionicons
-                      name="musical-note"
-                      size={24}
-                      color={currentBlock?.color || QuadrangularTheme.purple}
-                    />
-                    <View style={styles.suggestionCardInfo}>
-                      <Text style={styles.suggestionCardTitle} numberOfLines={1}>
-                        {song.metadata.title}
-                      </Text>
-                      {song.metadata.artist && (
-                        <Text style={styles.suggestionCardArtist} numberOfLines={1}>
-                          {song.metadata.artist}
-                        </Text>
-                      )}
-                    </View>
-                    <Ionicons name="add-circle" size={28} color={currentBlock?.color} />
-                  </View>
-
-                  <View style={styles.suggestionMetadata}>
-                    {song.metadata.key && (
-                      <View style={styles.metadataBadge}>
-                        <Text style={styles.metadataText}>
-                          Tonalidad: {song.metadata.key}
-                        </Text>
-                      </View>
-                    )}
-                    {song.metadata.bpm && (
-                      <View style={styles.metadataBadge}>
-                        <Text style={styles.metadataText}>{song.metadata.bpm} BPM</Text>
-                      </View>
-                    )}
-                    {song.metadata.mood && (
-                      <View style={[styles.metadataBadge, { backgroundColor: currentBlock?.color }]}>
-                        <Text style={[styles.metadataText, { color: '#fff' }]}>
-                          {song.metadata.mood}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-
-                  {song.metadata.theme && (
-                    <Text style={styles.suggestionTheme} numberOfLines={2}>
-                      {song.metadata.theme}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-              ))
-            )}
-          </ScrollView>
-        )}
-      </View>
-    </Modal>
-  );
 
   if (loading) {
     return (
@@ -449,12 +639,12 @@ export default function SetlistScreen() {
         <View style={styles.headerInfo}>
           <Text style={styles.headerTitle}>Lista de Adoración</Text>
           <Text style={styles.headerSubtitle}>
-            {getTotalSongs()}/{getMaxSongs()} canciones
+            {params.theme ? `Tema: ${params.theme}` : `${getTotalSongs()}/${getMaxSongs()} canciones`}
           </Text>
         </View>
         {getTotalSongs() > 0 && (
           <TouchableOpacity
-            style={styles.saveButton}
+            style={styles.saveHeaderButton}
             onPress={handleSaveList}
           >
             <Ionicons name="checkmark-circle" size={28} color={QuadrangularTheme.purple} />
@@ -515,13 +705,16 @@ const styles = StyleSheet.create({
     color: QuadrangularTheme.text.primary,
   },
   headerSubtitle: {
-    fontSize: 14,
+    fontSize: 13,
     color: QuadrangularTheme.text.secondary,
     marginTop: 2,
   },
+  saveHeaderButton: {
+    padding: 4,
+  },
   scrollContent: {
     padding: 12,
-    gap: 16,
+    gap: 12,
   },
   blockContainer: {
     borderRadius: 12,
@@ -536,13 +729,13 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   blockTitle: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: 'bold',
     color: '#fff',
     letterSpacing: 0.5,
   },
   blockCount: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: '#fff',
   },
@@ -611,6 +804,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
+  // Modal styles
   modalContainer: {
     flex: 1,
     backgroundColor: QuadrangularTheme.background.primary,
@@ -625,98 +819,178 @@ const styles = StyleSheet.create({
     borderBottomColor: QuadrangularTheme.background.card,
   },
   modalTitle: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: 'bold',
     color: QuadrangularTheme.text.primary,
   },
-  modalLoading: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 16,
-  },
-  loadingText: {
-    fontSize: 16,
-    color: QuadrangularTheme.text.secondary,
-  },
-  suggestionsContent: {
-    padding: 16,
-    gap: 12,
-  },
-  suggestionCard: {
+  // Tab styles
+  tabsContainer: {
+    flexDirection: 'row',
     backgroundColor: QuadrangularTheme.background.secondary,
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: QuadrangularTheme.background.card,
+    borderBottomWidth: 1,
+    borderBottomColor: QuadrangularTheme.background.card,
   },
-  suggestionCardHeader: {
+  tabButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    justifyContent: 'center',
+    paddingVertical: 12,
+    gap: 6,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
   },
-  suggestionCardInfo: {
+  tabButtonActive: {
+    borderBottomWidth: 2,
+  },
+  tabButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.secondary,
+  },
+  tabContentContainer: {
     flex: 1,
-    marginLeft: 12,
   },
-  suggestionCardTitle: {
-    fontSize: 16,
+  tabContent: {
+    padding: 16,
+    gap: 8,
+  },
+  // Search
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.background.secondary,
+    margin: 16,
+    marginBottom: 0,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.background.card,
+    gap: 10,
+  },
+  searchInput: {
+    flex: 1,
+    height: 44,
+    color: QuadrangularTheme.text.primary,
+    fontSize: 15,
+  },
+  // Song items
+  songItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.background.secondary,
+    padding: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.background.card,
+    gap: 12,
+  },
+  songItemInfo: {
+    flex: 1,
+  },
+  songItemTitle: {
+    fontSize: 15,
     fontWeight: '600',
     color: QuadrangularTheme.text.primary,
     marginBottom: 2,
   },
-  suggestionCardArtist: {
-    fontSize: 14,
+  songItemArtist: {
+    fontSize: 13,
     color: QuadrangularTheme.text.secondary,
   },
-  suggestionMetadata: {
+  playlistItem: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.background.secondary,
+    padding: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.background.card,
+    gap: 12,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
     marginBottom: 8,
   },
-  suggestionTheme: {
-    fontSize: 14,
-    color: QuadrangularTheme.text.secondary,
-    fontStyle: 'italic',
-  },
-  emptyContainer: {
+  // Loading/Empty states
+  loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingVertical: 64,
-    paddingHorizontal: 32,
+    gap: 16,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: QuadrangularTheme.text.secondary,
+  },
+  emptyContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 48,
+    paddingHorizontal: 24,
   },
   emptyText: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '600',
     color: QuadrangularTheme.text.primary,
-    marginTop: 16,
+    marginTop: 12,
   },
   emptySubtext: {
     fontSize: 14,
     color: QuadrangularTheme.text.secondary,
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: 6,
   },
-  saveButton: {
-    padding: 4,
+  // Connect Spotify
+  connectContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
   },
+  connectTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: QuadrangularTheme.text.primary,
+    marginBottom: 8,
+  },
+  connectSubtitle: {
+    fontSize: 14,
+    color: QuadrangularTheme.text.secondary,
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  connectButton: {
+    backgroundColor: '#1DB954',
+    paddingHorizontal: 32,
+    paddingVertical: 14,
+    borderRadius: 24,
+  },
+  connectButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  // Save list button
   saveListButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: QuadrangularTheme.purple,
-    marginTop: 24,
-    padding: 18,
+    marginTop: 16,
+    padding: 16,
     borderRadius: 12,
     gap: 8,
   },
   saveListButtonText: {
     color: '#fff',
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '600',
   },
+  // Save modal
   saveModalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.8)',
@@ -747,20 +1021,20 @@ const styles = StyleSheet.create({
   },
   saveModalInput: {
     width: '100%',
-    height: 56,
+    height: 52,
     backgroundColor: QuadrangularTheme.background.card,
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: QuadrangularTheme.background.card,
     paddingHorizontal: 16,
-    marginTop: 24,
+    marginTop: 20,
     color: QuadrangularTheme.text.primary,
     fontSize: 16,
   },
   saveModalButtons: {
     flexDirection: 'row',
     gap: 12,
-    marginTop: 24,
+    marginTop: 20,
     width: '100%',
   },
   saveModalButton: {
