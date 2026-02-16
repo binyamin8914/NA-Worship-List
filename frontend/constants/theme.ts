@@ -1,0 +1,153 @@
+// Tema Cuadrangular - Colores oficiales de la Iglesia Cuadrangular
+export const QuadrangularTheme = {
+  // Colores principales
+  purple: '#6B46C1', // Morado - Jesucristo como Rey
+  yellow: '#F6AD55', // Amarillo - Jesucristo como Sanador
+  red: '#E53E3E', // Rojo - Jesucristo como Salvador
+  blue: '#3182CE', // Azul - Jesucristo como Bautizador
+  
+  // Colores de fondo
+  background: {
+    primary: '#0A0A0A',
+    secondary: '#1A1A1A',
+    card: '#2A2A2A',
+  },
+  
+  // Colores de texto
+  text: {
+    primary: '#FFFFFF',
+    secondary: '#A0AEC0',
+    disabled: '#4A5568',
+  },
+  
+  // Estados
+  success: '#48BB78',
+  warning: '#F6AD55',
+  error: '#E53E3E',
+  info: '#3182CE',
+};
+
+// Mapeo de bloques a colores
+export const BlockColors = {
+  rapidas: QuadrangularTheme.red, // Canciones rápidas - Rojo (energía)
+  lentas: QuadrangularTheme.blue, // Canciones lentas - Azul (intimidad)
+  ofrenda: QuadrangularTheme.yellow, // Ofrenda - Amarillo (provisión)
+  final: QuadrangularTheme.purple, // Final - Morado (realeza)
+};
+
+export const Texts = {
+  // Navegación
+  nav: {
+    planner: 'Planificador',
+    library: 'Biblioteca',
+    profile: 'Perfil',
+  },
+  
+  // Planificador
+  planner: {
+    title: 'Planificador de Culto',
+    subtitle: 'Crea tu lista de adoración inteligente',
+    createNew: 'Crear Nueva Lista',
+    myPlaylists: 'Mis Listas',
+  },
+  
+  // Configuración
+  setup: {
+    title: 'Configuración de Culto',
+    subtitle: 'Define la estructura de tu servicio',
+    fastSongs: 'Canciones Rápidas',
+    slowSongs: 'Canciones Lentas',
+    offering: 'Ofrenda',
+    closingSong: 'Canto Final',
+    theme: 'Tema del Sermón',
+    themePlaceholder: 'Ej: Espíritu Santo, Gracia, Santidad',
+    keyPreference: 'Preferencia de Tonalidad',
+    keyPlaceholder: 'Ej: G, C, D',
+    skipKey: 'Dejar que IA armonice',
+    continue: 'Continuar',
+    songs: 'canciones',
+  },
+  
+  // Bloques
+  blocks: {
+    rapidas: 'RÁPIDAS',
+    ofrenda: 'OFRENDA',
+    lentas: 'LENTAS',
+    final: 'FINAL',
+  },
+  
+  // Sugerencias
+  suggestions: {
+    title: 'Sugerencias para ti',
+    addSong: 'Agregar Canción',
+    preview: 'Escuchar',
+    basedOn: 'Basado en',
+  },
+  
+  // Biblioteca
+  library: {
+    title: 'Mi Biblioteca',
+    import: 'Importar desde YouTube',
+    urlPlaceholder: 'Pega URL de YouTube aquí',
+    empty: 'No hay canciones aún',
+    emptySubtitle: 'Importa tu primera canción desde YouTube',
+  },
+  
+  // Búsqueda
+  search: {
+    title: 'Buscar por Tema',
+    subtitle: 'Encuentra canciones por contexto teológico',
+    placeholder: 'Ej: "La santidad de Dios"',
+    examples: [
+      'Gracia y redención',
+      'Unidad de la Iglesia',
+      'Reconciliación padre-hijo',
+      'Adoración',
+    ],
+  },
+  
+  // Perfil
+  profile: {
+    title: 'Perfil',
+    about: 'Acerca de',
+    features: 'Características',
+    signOut: 'Cerrar Sesión',
+  },
+  
+  // Auth
+  auth: {
+    signIn: 'Iniciar Sesión',
+    signUp: 'Crear Cuenta',
+    email: 'Correo electrónico',
+    password: 'Contraseña',
+    confirmPassword: 'Confirmar Contraseña',
+    createAccount: 'Crear Cuenta',
+    alreadyHaveAccount: '¿Ya tienes cuenta?',
+    dontHaveAccount: '¿No tienes cuenta?',
+    signInToContinue: 'Inicia sesión para continuar',
+    joinWorshipArchitect: 'Únete a Worship Architect',
+  },
+  
+  // Común
+  common: {
+    loading: 'Cargando...',
+    error: 'Error',
+    success: 'Éxito',
+    cancel: 'Cancelar',
+    save: 'Guardar',
+    delete: 'Eliminar',
+    edit: 'Editar',
+    add: 'Agregar',
+    back: 'Volver',
+  },
+  
+  // Metadatos de canción
+  song: {
+    bpm: 'BPM',
+    key: 'Tonalidad',
+    mood: 'Tempo',
+    theme: 'Tema',
+    artist: 'Artista',
+    duration: 'Duración',
+  },
+};
