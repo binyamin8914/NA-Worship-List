@@ -476,6 +476,77 @@ async def search_songs_by_theme(
         logger.error(f"Search failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+@api_router.post("/songs/suggest")
+async def suggest_similar_songs(
+    song_id: str,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """Suggest songs similar to a given song (same artist, BPM, key)"""
+    try:
+        # Get the reference song
+        song_ref = db.collection('songs').document(song_id)
+        ref_song_doc = song_ref.get()
+        
+        if not ref_song_doc.exists:
+            raise HTTPException(status_code=404, detail="Song not found")
+        
+        ref_song = ref_song_doc.to_dict()
+        
+        # Get all user songs
+        songs_ref = db.collection('songs').where('user_id', '==', user['uid'])
+        all_songs = [doc.to_dict() for doc in songs_ref.stream()]
+        
+        # Filter out the reference song
+        all_songs = [s for s in all_songs if s.get('id') != song_id]
+        
+        # Score songs based on similarity
+        scored_songs = []
+        for song in all_songs:
+            score = 0
+            
+            # Same artist (highest priority)
+            if song.get('metadata', {}).get('artist') == ref_song.get('metadata', {}).get('artist'):
+                score += 50
+            
+            # Similar BPM (±10)
+            ref_bpm = ref_song.get('metadata', {}).get('bpm', 0)
+            song_bpm = song.get('metadata', {}).get('bpm', 0)
+            if ref_bpm and song_bpm:
+                bpm_diff = abs(ref_bpm - song_bpm)
+                if bpm_diff <= 10:
+                    score += 30
+                elif bpm_diff <= 20:
+                    score += 15
+            
+            # Same key
+            if song.get('metadata', {}).get('key') == ref_song.get('metadata', {}).get('key'):
+                score += 20
+            
+            # Same mood
+            if song.get('metadata', {}).get('mood') == ref_song.get('metadata', {}).get('mood'):
+                score += 15
+            
+            # Similar theme (semantic)
+            if song.get('metadata', {}).get('embedding') and ref_song.get('metadata', {}).get('embedding'):
+                similarity = cosine_similarity(
+                    [ref_song['metadata']['embedding']],
+                    [song['metadata']['embedding']]
+                )[0][0]
+                score += similarity * 10
+            
+            if score > 0:
+                scored_songs.append((song, score))
+        
+        # Sort by score and return top 10
+        scored_songs.sort(key=lambda x: x[1], reverse=True)
+        suggestions = [song for song, _ in scored_songs[:10]]
+        
+        return {"songs": suggestions}
+        
+    except Exception as e:
+        logger.error(f"Suggestion failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 # Include router in app
 app.include_router(api_router)
 
