@@ -875,6 +875,57 @@ Donde los números son los índices de las canciones sugeridas."""
         except:
             return {"suggestions": [], "ai_message": "No se pudieron cargar sugerencias", "source": "error"}
 
+# ============================================================================
+# AI-POWERED YOUTUBE SUGGESTIONS
+# ============================================================================
+
+class YouTubeAISuggestionRequest(BaseModel):
+    theme: str
+    block_type: str
+    existing_titles: List[str] = []  # Titles of songs already selected
+
+@api_router.post("/suggestions/youtube-ai")
+async def get_youtube_ai_suggestions(request: YouTubeAISuggestionRequest):
+    """Get AI-powered YouTube song suggestions based on theme"""
+    try:
+        # Build search query based on theme and block type
+        block_genres = {
+            'rapidas': 'alabanza rápida energética',
+            'lentas': 'adoración lenta íntima',
+            'ofrenda': 'ofrenda adoración instrumental',
+            'final': 'despedida bendición'
+        }
+        
+        genre = block_genres.get(request.block_type, 'adoración')
+        search_query = f"{request.theme} {genre} worship"
+        
+        # Search YouTube
+        ydl_opts = {'quiet': True, 'no_warnings': True, 'extract_flat': True}
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            results = ydl.extract_info(f"ytsearch10:{search_query}", download=False)
+            videos = []
+            if results and 'entries' in results:
+                for entry in results['entries']:
+                    title = entry.get('title', '')
+                    # Skip if already selected
+                    if title in request.existing_titles:
+                        continue
+                    videos.append({
+                        'id': entry.get('id'),
+                        'title': title,
+                        'channel': entry.get('uploader'),
+                        'url': f"https://www.youtube.com/watch?v={entry.get('id')}",
+                    })
+            
+            return {
+                "suggestions": videos[:5],
+                "ai_message": f"Canciones de YouTube relacionadas con '{request.theme}' para {block_genres.get(request.block_type, 'adoración')}",
+                "source": "youtube"
+            }
+    except Exception as e:
+        logger.error(f"YouTube AI suggestions failed: {e}")
+        return {"suggestions": [], "ai_message": "No se pudieron cargar sugerencias de YouTube", "source": "error"}
+
 # Include router in app
 app.include_router(api_router)
 
