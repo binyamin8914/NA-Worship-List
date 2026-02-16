@@ -128,6 +128,7 @@ export default function PlannerScreen() {
     return (
       <TouchableOpacity
         style={styles.setlistCard}
+        onPress={() => handleViewSetlist(item.id)}
         onLongPress={() => handleDeleteSetlist(item.id, item.name)}
       >
         <View style={styles.cardHeader}>
@@ -143,12 +144,20 @@ export default function PlannerScreen() {
               {formatDate(item.created_at)} • {totalSongs} canciones
             </Text>
           </View>
-          <TouchableOpacity
-            style={styles.deleteButton}
-            onPress={() => handleDeleteSetlist(item.id, item.name)}
-          >
-            <Ionicons name="trash-outline" size={20} color={QuadrangularTheme.error} />
-          </TouchableOpacity>
+          <View style={styles.cardActions}>
+            <TouchableOpacity
+              style={styles.viewButton}
+              onPress={() => handleViewSetlist(item.id)}
+            >
+              <Ionicons name="eye-outline" size={20} color={QuadrangularTheme.purple} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.deleteButton}
+              onPress={() => handleDeleteSetlist(item.id, item.name)}
+            >
+              <Ionicons name="trash-outline" size={20} color={QuadrangularTheme.error} />
+            </TouchableOpacity>
+          </View>
         </View>
         
         <View style={styles.cardMetadata}>
