@@ -198,7 +198,7 @@ export default function SetupScreen() {
 
       {/* Tema del Sermón */}
       <View style={styles.compactSection}>
-        <Text style={styles.blockTitle}>{Texts.setup.theme}</Text>
+        <Text style={[styles.blockTitle, { marginBottom: 10 }]}>{Texts.setup.theme}</Text>
         <View style={styles.inputContainer}>
           <Ionicons
             name="bulb-outline"
