@@ -129,46 +129,32 @@ export default function SetupScreen() {
         </View>
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>{Texts.setup.fastSongs}</Text>
-        <View style={[styles.sliderContainer, { borderColor: BlockColors.rapidas }]}>
-          <Text style={[styles.sliderValue, { color: BlockColors.rapidas }]}>
-            {fastSongs}
-          </Text>
-          <Slider
-            style={styles.slider}
-            minimumValue={1}
-            maximumValue={5}
-            step={1}
-            value={fastSongs}
-            onValueChange={setFastSongs}
-            minimumTrackTintColor={BlockColors.rapidas}
-            maximumTrackTintColor={QuadrangularTheme.background.card}
-            thumbTintColor={BlockColors.rapidas}
-          />
-          <Text style={styles.sliderLabel}>{Texts.setup.songs}</Text>
+      {/* Bloque: Canciones Rápidas */}
+      <View style={styles.compactSection}>
+        <View style={styles.blockRow}>
+          <View style={[styles.blockIndicator, { backgroundColor: BlockColors.rapidas }]} />
+          <Text style={styles.blockTitle}>{Texts.setup.fastSongs}</Text>
         </View>
+        <SegmentedControl
+          options={[1, 2, 3, 4, 5]}
+          value={fastSongs}
+          onChange={setFastSongs}
+          color={BlockColors.rapidas}
+        />
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>{Texts.setup.slowSongs}</Text>
-        <View style={[styles.sliderContainer, { borderColor: BlockColors.lentas }]}>
-          <Text style={[styles.sliderValue, { color: BlockColors.lentas }]}>
-            {slowSongs}
-          </Text>
-          <Slider
-            style={styles.slider}
-            minimumValue={1}
-            maximumValue={5}
-            step={1}
-            value={slowSongs}
-            onValueChange={setSlowSongs}
-            minimumTrackTintColor={BlockColors.lentas}
-            maximumTrackTintColor={QuadrangularTheme.background.card}
-            thumbTintColor={BlockColors.lentas}
-          />
-          <Text style={styles.sliderLabel}>{Texts.setup.songs}</Text>
+      {/* Bloque: Canciones Lentas */}
+      <View style={styles.compactSection}>
+        <View style={styles.blockRow}>
+          <View style={[styles.blockIndicator, { backgroundColor: BlockColors.lentas }]} />
+          <Text style={styles.blockTitle}>{Texts.setup.slowSongs}</Text>
         </View>
+        <SegmentedControl
+          options={[1, 2, 3, 4, 5]}
+          value={slowSongs}
+          onChange={setSlowSongs}
+          color={BlockColors.lentas}
+        />
       </View>
 
       <View style={styles.section}>
