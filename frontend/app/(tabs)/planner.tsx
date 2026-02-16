@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,75 +6,172 @@ import {
   TouchableOpacity,
   FlatList,
   ActivityIndicator,
+  Alert,
+  RefreshControl,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
 import { useAuth } from '../../contexts/AuthContext';
+import { apiClient } from '../../lib/api';
+
+interface SetlistBlock {
+  type: string;
+  songs: string[];
+}
 
 interface Setlist {
   id: string;
   name: string;
-  fastSongs: number;
-  slowSongs: number;
-  offering: number;
-  closingSong: boolean;
   theme: string;
-  created_at: string;
+  blocks: SetlistBlock[];
+  created_at: any;
 }
 
 export default function PlannerScreen() {
   const [setlists, setSetlists] = useState<Setlist[]>([]);
   const [loading, setLoading] = useState(true);
-  const { user } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
+  const { getIdToken } = useAuth();
   const router = useRouter();
 
-  useEffect(() => {
-    loadSetlists();
-  }, []);
+  // Reload setlists when screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      loadSetlists();
+    }, [])
+  );
 
   const loadSetlists = async () => {
-    // TODO: Cargar listas desde Firestore
-    setLoading(false);
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const response = await apiClient.getSetlists();
+        setSetlists(response.setlists || []);
+      }
+    } catch (error: any) {
+      console.error('Error loading setlists:', error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   };
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    loadSetlists();
+  }, []);
 
   const handleCreateNew = () => {
     router.push('/setup');
   };
 
-  const renderSetlistCard = ({ item }: { item: Setlist }) => (
-    <TouchableOpacity
-      style={styles.setlistCard}
-      onPress={() => router.push(`/setlist/${item.id}`)}
-    >
-      <View style={styles.cardHeader}>
-        <Ionicons name="musical-notes" size={32} color={QuadrangularTheme.purple} />
-        <View style={styles.cardInfo}>
-          <Text style={styles.cardTitle}>{item.name}</Text>
-          <Text style={styles.cardSubtitle}>{item.theme}</Text>
-        </View>
-      </View>
-      
-      <View style={styles.cardMetadata}>
-        <View style={[styles.metadataBadge, { backgroundColor: BlockColors.rapidas }]}>
-          <Text style={styles.badgeText}>{item.fastSongs} Rápidas</Text>
-        </View>
-        <View style={[styles.metadataBadge, { backgroundColor: BlockColors.lentas }]}>
-          <Text style={styles.badgeText}>{item.slowSongs} Lentas</Text>
-        </View>
-        {item.offering > 0 && (
-          <View style={[styles.metadataBadge, { backgroundColor: BlockColors.ofrenda }]}>
-            <Text style={styles.badgeText}>{item.offering} Ofrenda</Text>
+  const handleDeleteSetlist = (setlistId: string, name: string) => {
+    Alert.alert(
+      'Eliminar Lista',
+      `¿Estás seguro que deseas eliminar "${name}"?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const token = await getIdToken();
+              if (token) {
+                apiClient.setToken(token);
+                await apiClient.deleteSetlist(setlistId);
+                Alert.alert('Éxito', 'Lista eliminada');
+                loadSetlists();
+              }
+            } catch (error: any) {
+              Alert.alert('Error', 'No se pudo eliminar la lista');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const getBlockCounts = (blocks: SetlistBlock[]) => {
+    const counts: { [key: string]: number } = {};
+    blocks.forEach((block) => {
+      counts[block.type] = block.songs?.length || 0;
+    });
+    return counts;
+  };
+
+  const formatDate = (dateValue: any) => {
+    try {
+      if (!dateValue) return '';
+      // Handle Firestore timestamp
+      const date = dateValue.toDate ? dateValue.toDate() : new Date(dateValue);
+      return date.toLocaleDateString('es-ES', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+    } catch {
+      return '';
+    }
+  };
+
+  const renderSetlistCard = ({ item }: { item: Setlist }) => {
+    const counts = getBlockCounts(item.blocks || []);
+    const totalSongs = Object.values(counts).reduce((a, b) => a + b, 0);
+
+    return (
+      <TouchableOpacity
+        style={styles.setlistCard}
+        onLongPress={() => handleDeleteSetlist(item.id, item.name)}
+      >
+        <View style={styles.cardHeader}>
+          <View style={styles.cardIconContainer}>
+            <Ionicons name="musical-notes" size={28} color="#fff" />
           </View>
-        )}
-        {item.closingSong && (
-          <View style={[styles.metadataBadge, { backgroundColor: BlockColors.final }]}>
-            <Text style={styles.badgeText}>Final</Text>
+          <View style={styles.cardInfo}>
+            <Text style={styles.cardTitle} numberOfLines={1}>{item.name}</Text>
+            <Text style={styles.cardSubtitle} numberOfLines={1}>
+              {item.theme || 'Sin tema'}
+            </Text>
+            <Text style={styles.cardDate}>
+              {formatDate(item.created_at)} • {totalSongs} canciones
+            </Text>
           </View>
-        )}
-      </View>
-    </TouchableOpacity>
-  );
+          <TouchableOpacity
+            style={styles.deleteButton}
+            onPress={() => handleDeleteSetlist(item.id, item.name)}
+          >
+            <Ionicons name="trash-outline" size={20} color={QuadrangularTheme.error} />
+          </TouchableOpacity>
+        </View>
+        
+        <View style={styles.cardMetadata}>
+          {counts['rapidas'] > 0 && (
+            <View style={[styles.metadataBadge, { backgroundColor: BlockColors.rapidas }]}>
+              <Text style={styles.badgeText}>{counts['rapidas']} Rápidas</Text>
+            </View>
+          )}
+          {counts['lentas'] > 0 && (
+            <View style={[styles.metadataBadge, { backgroundColor: BlockColors.lentas }]}>
+              <Text style={styles.badgeText}>{counts['lentas']} Lentas</Text>
+            </View>
+          )}
+          {counts['ofrenda'] > 0 && (
+            <View style={[styles.metadataBadge, { backgroundColor: BlockColors.ofrenda }]}>
+              <Text style={styles.badgeText}>{counts['ofrenda']} Ofrenda</Text>
+            </View>
+          )}
+          {counts['final'] > 0 && (
+            <View style={[styles.metadataBadge, { backgroundColor: BlockColors.final }]}>
+              <Text style={styles.badgeText}>Final</Text>
+            </View>
+          )}
+        </View>
+      </TouchableOpacity>
+    );
+  };
 
   if (loading) {
     return (
@@ -115,6 +212,13 @@ export default function PlannerScreen() {
           renderItem={renderSetlistCard}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={QuadrangularTheme.purple}
+            />
+          }
         />
       )}
     </View>
@@ -139,7 +243,7 @@ const styles = StyleSheet.create({
     borderBottomColor: QuadrangularTheme.background.card,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: 'bold',
     color: QuadrangularTheme.text.primary,
     marginBottom: 4,
@@ -165,6 +269,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: 16,
+    paddingTop: 0,
     gap: 12,
   },
   setlistCard: {
@@ -179,19 +284,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
   },
+  cardIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: QuadrangularTheme.purple,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   cardInfo: {
     flex: 1,
     marginLeft: 12,
   },
   cardTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '600',
     color: QuadrangularTheme.text.primary,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   cardSubtitle: {
     fontSize: 14,
     color: QuadrangularTheme.text.secondary,
+    marginBottom: 2,
+  },
+  cardDate: {
+    fontSize: 12,
+    color: QuadrangularTheme.text.disabled,
+  },
+  deleteButton: {
+    padding: 8,
   },
   cardMetadata: {
     flexDirection: 'row',
@@ -199,8 +320,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   metadataBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 6,
   },
   badgeText: {
