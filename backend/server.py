@@ -612,6 +612,36 @@ async def get_spotify_playlists(user: Dict[str, Any] = Depends(verify_firebase_t
         logger.error(f"Get playlists failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+@api_router.get("/spotify/playlist/{playlist_id}/tracks")
+async def get_spotify_playlist_tracks(playlist_id: str, user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Get tracks from a Spotify playlist"""
+    try:
+        token_doc = db.collection('user_tokens').document(user['uid']).get()
+        if not token_doc.exists:
+            raise HTTPException(status_code=404, detail="Spotify no conectado")
+        token_data = token_doc.to_dict()
+        access_token = token_data.get('spotify_access_token')
+        tracks = SpotifyService.get_playlist_tracks(access_token, playlist_id)
+        return {"tracks": tracks}
+    except Exception as e:
+        logger.error(f"Get playlist tracks failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/spotify/search")
+async def search_spotify(query: str, limit: int = 20, user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Search for tracks on Spotify"""
+    try:
+        token_doc = db.collection('user_tokens').document(user['uid']).get()
+        if not token_doc.exists:
+            raise HTTPException(status_code=404, detail="Spotify no conectado")
+        token_data = token_doc.to_dict()
+        access_token = token_data.get('spotify_access_token')
+        tracks = SpotifyService.search_tracks(access_token, f"{query} worship", limit)
+        return {"tracks": tracks}
+    except Exception as e:
+        logger.error(f"Spotify search failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 @api_router.get("/youtube/search")
 async def search_youtube(query: str, max_results: int = 20):
     """Search for music on YouTube"""
