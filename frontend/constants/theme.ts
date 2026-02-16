@@ -6,6 +6,18 @@ export const QuadrangularTheme = {
   red: '#E53E3E', // Rojo - Jesucristo como Salvador
   blue: '#3182CE', // Azul - Jesucristo como Bautizador
   
+  // Colores de fondo - DARK MODE (por defecto)
+  background: {
+    primary: '#0A0A0A',
+    secondary: '#1A1A1A',
+    card: '#2A2A2A',
+  },
+  text: {
+    primary: '#FFFFFF',
+    secondary: '#A0AEC0',
+    disabled: '#4A5568',
+  },
+  
   // Colores de fondo - DARK MODE
   dark: {
     background: {
