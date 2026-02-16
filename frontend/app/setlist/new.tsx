@@ -536,6 +536,33 @@ export default function SetlistScreen() {
     </ScrollView>
   );
 
+  // State for YouTube AI suggestions
+  const [youtubeAISuggestions, setYoutubeAISuggestions] = useState<YouTubeVideo[]>([]);
+  const [loadingYoutubeAI, setLoadingYoutubeAI] = useState(false);
+  const [youtubeAIMessage, setYoutubeAIMessage] = useState('');
+
+  const handleYouTubeAISuggest = async () => {
+    setLoadingYoutubeAI(true);
+    setYoutubeAIMessage('');
+    try {
+      const existingTitles = blocks.flatMap(b => b.songs.map(s => s.metadata?.title || ''));
+      
+      const response = await apiClient.getYouTubeAISuggestions({
+        theme: params.theme as string || 'adoración',
+        block_type: currentBlock?.type || 'rapidas',
+        existing_titles: existingTitles,
+      });
+      
+      setYoutubeAISuggestions(response.suggestions || []);
+      setYoutubeAIMessage(response.ai_message || '');
+    } catch (error: any) {
+      console.error('YouTube AI suggestions error:', error);
+      setYoutubeAIMessage('No se pudieron cargar sugerencias');
+    } finally {
+      setLoadingYoutubeAI(false);
+    }
+  };
+
   const renderLibraryTab = () => (
     <ScrollView contentContainerStyle={styles.tabContent}>
       {loadingSuggestions ? (
