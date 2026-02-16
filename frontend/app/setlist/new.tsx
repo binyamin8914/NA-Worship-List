@@ -599,53 +599,109 @@ export default function SetlistScreen() {
 
   const renderYouTubeTab = () => (
     <View style={styles.tabContentContainer}>
-      <View style={styles.searchContainer}>
-        <Ionicons name="logo-youtube" size={20} color="#ff0000" />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Buscar en YouTube Music..."
-          placeholderTextColor={QuadrangularTheme.text.disabled}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          onSubmitEditing={handleSearchYouTube}
-          returnKeyType="search"
-        />
-        <TouchableOpacity onPress={handleSearchYouTube} disabled={loadingSuggestions}>
-          {loadingSuggestions ? (
-            <ActivityIndicator size="small" color={QuadrangularTheme.purple} />
+      {/* Search bar with AI suggestion button */}
+      <View style={styles.searchRow}>
+        <View style={styles.searchContainer}>
+          <Ionicons name="play-circle" size={20} color="#ff0000" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Buscar en YouTube..."
+            placeholderTextColor={QuadrangularTheme.text.disabled}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onSubmitEditing={handleSearchYouTube}
+            returnKeyType="search"
+          />
+          <TouchableOpacity onPress={handleSearchYouTube} disabled={loadingSuggestions}>
+            {loadingSuggestions ? (
+              <ActivityIndicator size="small" color={QuadrangularTheme.purple} />
+            ) : (
+              <Ionicons name="search" size={22} color={QuadrangularTheme.purple} />
+            )}
+          </TouchableOpacity>
+        </View>
+        
+        {/* AI Suggest Button */}
+        <TouchableOpacity
+          style={[styles.aiSuggestButton, { backgroundColor: currentBlock?.color || QuadrangularTheme.purple }]}
+          onPress={handleYouTubeAISuggest}
+          disabled={loadingYoutubeAI}
+        >
+          {loadingYoutubeAI ? (
+            <ActivityIndicator size="small" color="#fff" />
           ) : (
-            <Ionicons name="search" size={24} color={QuadrangularTheme.purple} />
+            <Ionicons name="sparkles" size={20} color="#fff" />
           )}
         </TouchableOpacity>
       </View>
 
       <ScrollView contentContainerStyle={styles.tabContent}>
-        {youtubeResults.length === 0 ? (
+        {/* AI Suggestions Section */}
+        {youtubeAISuggestions.length > 0 && (
+          <View style={styles.aiSuggestionsSection}>
+            <View style={styles.aiSectionHeader}>
+              <Ionicons name="sparkles" size={16} color={QuadrangularTheme.purple} />
+              <Text style={styles.aiSectionTitle}>Sugerencias IA</Text>
+            </View>
+            {youtubeAIMessage && (
+              <Text style={styles.aiSectionMessage}>{youtubeAIMessage}</Text>
+            )}
+            {youtubeAISuggestions.map((video) => (
+              <TouchableOpacity
+                key={video.id}
+                style={[styles.songItem, styles.aiSongItemHighlight]}
+                onPress={() => handleImportFromYouTube(video)}
+                disabled={importing}
+              >
+                <View style={[styles.aiIndicator, { backgroundColor: currentBlock?.color }]}>
+                  <Ionicons name="sparkles" size={12} color="#fff" />
+                </View>
+                <View style={styles.songItemInfo}>
+                  <Text style={styles.songItemTitle} numberOfLines={1}>{video.title}</Text>
+                  <Text style={styles.songItemArtist} numberOfLines={1}>{video.channel}</Text>
+                </View>
+                {importing ? (
+                  <ActivityIndicator size="small" color={QuadrangularTheme.purple} />
+                ) : (
+                  <Ionicons name="download-outline" size={22} color={currentBlock?.color} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {/* Search Results */}
+        {youtubeResults.length === 0 && youtubeAISuggestions.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Ionicons name="videocam-outline" size={48} color={QuadrangularTheme.text.disabled} />
-            <Text style={styles.emptyText}>Busca canciones</Text>
-            <Text style={styles.emptySubtext}>Escribe el nombre de una canción y presiona buscar</Text>
+            <Text style={styles.emptyText}>Busca o sugiere canciones</Text>
+            <Text style={styles.emptySubtext}>
+              Usa el buscador o presiona ✨ para sugerencias con IA
+            </Text>
           </View>
-        ) : (
-          youtubeResults.map((video) => (
-            <TouchableOpacity
-              key={video.id}
-              style={styles.songItem}
-              onPress={() => handleImportFromYouTube(video)}
-              disabled={importing}
-            >
-              <Ionicons name="logo-youtube" size={24} color="#ff0000" />
-              <View style={styles.songItemInfo}>
-                <Text style={styles.songItemTitle} numberOfLines={1}>{video.title}</Text>
-                <Text style={styles.songItemArtist} numberOfLines={1}>{video.channel}</Text>
-              </View>
-              {importing ? (
-                <ActivityIndicator size="small" color={QuadrangularTheme.purple} />
-              ) : (
-                <Ionicons name="download-outline" size={24} color={currentBlock?.color} />
-              )}
-            </TouchableOpacity>
-          ))
+        ) : youtubeResults.length > 0 && (
+          <>
+            <Text style={styles.sectionTitle}>Resultados de búsqueda</Text>
+            {youtubeResults.map((video) => (
+              <TouchableOpacity
+                key={video.id}
+                style={styles.songItem}
+                onPress={() => handleImportFromYouTube(video)}
+                disabled={importing}
+              >
+                <Ionicons name="play-circle" size={24} color="#ff0000" />
+                <View style={styles.songItemInfo}>
+                  <Text style={styles.songItemTitle} numberOfLines={1}>{video.title}</Text>
+                  <Text style={styles.songItemArtist} numberOfLines={1}>{video.channel}</Text>
+                </View>
+                {importing ? (
+                  <ActivityIndicator size="small" color={QuadrangularTheme.purple} />
+                ) : (
+                  <Ionicons name="download-outline" size={22} color={currentBlock?.color} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </>
         )}
       </ScrollView>
     </View>
