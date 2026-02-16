@@ -52,7 +52,7 @@ export default function LoginScreen() {
           <View style={styles.logoContainer}>
             <Ionicons name="musical-notes" size={64} color={QuadrangularTheme.purple} />
           </View>
-          <Text style={styles.title}>Worship Architect</Text>
+          <Text style={styles.title}>Worship List</Text>
           <Text style={styles.subtitle}>{Texts.auth.signInToContinue}</Text>
         </View>
 
