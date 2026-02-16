@@ -122,6 +122,32 @@ export class ApiClient {
   async searchYouTube(query: string, maxResults: number = 20) {
     return this.request(`/youtube/search?query=${encodeURIComponent(query)}&max_results=${maxResults}`);
   }
+
+  // Setlist methods
+  async saveSetlist(data: { name: string; theme: string; blocks: any[] }) {
+    return this.request('/setlists', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getSetlists() {
+    return this.request('/setlists');
+  }
+
+  async deleteSetlist(setlistId: string) {
+    return this.request(`/setlists/${setlistId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // AI Suggestions
+  async getAISuggestions(data: { theme: string; block_type: string; existing_songs: string[] }) {
+    return this.request('/suggestions/ai', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
 }
 
 export const apiClient = new ApiClient();
