@@ -686,13 +686,19 @@ export default function SetlistScreen() {
         </View>
 
         {/* Tab Buttons */}
-        <View style={styles.tabsContainer}>
-          {renderTabButton('youtube', 'YouTube', 'logo-youtube')}
-          {renderTabButton('spotify', 'Spotify', 'logo-spotify')}
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false} 
+          contentContainerStyle={styles.tabsContainer}
+        >
+          {renderTabButton('ia', 'IA', 'sparkles')}
+          {renderTabButton('youtube', 'YouTube', 'play-circle')}
           {renderTabButton('biblioteca', 'Biblioteca', 'library')}
-        </View>
+          {renderTabButton('spotify', 'Spotify', 'musical-notes')}
+        </ScrollView>
 
         {/* Tab Content */}
+        {activeTab === 'ia' && renderAITab()}
         {activeTab === 'biblioteca' && renderLibraryTab()}
         {activeTab === 'youtube' && renderYouTubeTab()}
         {activeTab === 'spotify' && renderSpotifyTab()}
