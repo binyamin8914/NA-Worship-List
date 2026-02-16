@@ -756,35 +756,61 @@ export default function SetlistScreen() {
     <Modal
       visible={showSuggestions}
       animationType="slide"
-      presentationStyle="pageSheet"
+      transparent={false}
       onRequestClose={() => setShowSuggestions(false)}
     >
       <View style={styles.modalContainer}>
+        {/* Header */}
         <View style={styles.modalHeader}>
-          <TouchableOpacity onPress={() => setShowSuggestions(false)}>
-            <Ionicons name="close" size={28} color={QuadrangularTheme.text.primary} />
+          <TouchableOpacity onPress={() => setShowSuggestions(false)} style={styles.modalCloseButton}>
+            <Ionicons name="close" size={26} color={QuadrangularTheme.text.primary} />
           </TouchableOpacity>
           <Text style={styles.modalTitle}>Agregar Canción</Text>
-          <View style={{ width: 28 }} />
+          <View style={{ width: 40 }} />
         </View>
 
-        {/* Tab Buttons */}
-        <ScrollView 
-          horizontal 
-          showsHorizontalScrollIndicator={false} 
-          contentContainerStyle={styles.tabsContainer}
-        >
-          {renderTabButton('ia', 'IA', 'sparkles')}
-          {renderTabButton('youtube', 'YouTube', 'play-circle')}
-          {renderTabButton('biblioteca', 'Biblioteca', 'library')}
-          {renderTabButton('spotify', 'Spotify', 'musical-notes')}
-        </ScrollView>
+        {/* Tab Buttons - Fixed Row */}
+        <View style={styles.tabsRow}>
+          <TouchableOpacity
+            style={[styles.tabBtn, activeTab === 'ia' && styles.tabBtnActive]}
+            onPress={() => setActiveTab('ia')}
+          >
+            <Ionicons name="sparkles" size={16} color={activeTab === 'ia' ? '#fff' : QuadrangularTheme.text.secondary} />
+            <Text style={[styles.tabBtnText, activeTab === 'ia' && styles.tabBtnTextActive]}>IA</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity
+            style={[styles.tabBtn, activeTab === 'youtube' && styles.tabBtnActive]}
+            onPress={() => setActiveTab('youtube')}
+          >
+            <Ionicons name="play-circle" size={16} color={activeTab === 'youtube' ? '#fff' : QuadrangularTheme.text.secondary} />
+            <Text style={[styles.tabBtnText, activeTab === 'youtube' && styles.tabBtnTextActive]}>YouTube</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity
+            style={[styles.tabBtn, activeTab === 'biblioteca' && styles.tabBtnActive]}
+            onPress={() => setActiveTab('biblioteca')}
+          >
+            <Ionicons name="library" size={16} color={activeTab === 'biblioteca' ? '#fff' : QuadrangularTheme.text.secondary} />
+            <Text style={[styles.tabBtnText, activeTab === 'biblioteca' && styles.tabBtnTextActive]}>Biblioteca</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity
+            style={[styles.tabBtn, activeTab === 'spotify' && styles.tabBtnActive]}
+            onPress={() => setActiveTab('spotify')}
+          >
+            <Ionicons name="musical-notes" size={16} color={activeTab === 'spotify' ? '#fff' : QuadrangularTheme.text.secondary} />
+            <Text style={[styles.tabBtnText, activeTab === 'spotify' && styles.tabBtnTextActive]}>Spotify</Text>
+          </TouchableOpacity>
+        </View>
 
-        {/* Tab Content */}
-        {activeTab === 'ia' && renderAITab()}
-        {activeTab === 'biblioteca' && renderLibraryTab()}
-        {activeTab === 'youtube' && renderYouTubeTab()}
-        {activeTab === 'spotify' && renderSpotifyTab()}
+        {/* Tab Content - Takes remaining space */}
+        <View style={styles.tabContentWrapper}>
+          {activeTab === 'ia' && renderAITab()}
+          {activeTab === 'biblioteca' && renderLibraryTab()}
+          {activeTab === 'youtube' && renderYouTubeTab()}
+          {activeTab === 'spotify' && renderSpotifyTab()}
+        </View>
       </View>
     </Modal>
   );
