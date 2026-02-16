@@ -76,6 +76,33 @@ export default function LibraryScreen() {
     }
   };
 
+  const handleDeleteSong = async (songId: string, songTitle: string) => {
+    Alert.alert(
+      'Eliminar Canción',
+      `¿Estás seguro que deseas eliminar "${songTitle}"?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const token = await getIdToken();
+              if (token) {
+                apiClient.setToken(token);
+                await apiClient.deleteSong(songId);
+                Alert.alert('Éxito', 'Canción eliminada');
+                loadSongs();
+              }
+            } catch (error: any) {
+              Alert.alert('Error', error.message);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const handleCreateFromSong = (song: Song) => {
     setSelectedSong(song);
     setShowCreateModal(true);
@@ -130,6 +157,12 @@ export default function LibraryScreen() {
               </Text>
             )}
           </View>
+          <TouchableOpacity
+            style={styles.deleteButton}
+            onPress={() => handleDeleteSong(item.id, item.metadata.title)}
+          >
+            <Ionicons name="trash" size={20} color={QuadrangularTheme.error} />
+          </TouchableOpacity>
         </View>
 
         <View style={styles.songMetadata}>
@@ -367,6 +400,10 @@ const styles = StyleSheet.create({
   songArtist: {
     fontSize: 14,
     color: QuadrangularTheme.text.secondary,
+  },
+  deleteButton: {
+    padding: 8,
+    marginLeft: 8,
   },
   songMetadata: {
     flexDirection: 'row',
