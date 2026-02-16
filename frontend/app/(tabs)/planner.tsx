@@ -94,6 +94,10 @@ export default function PlannerScreen() {
     );
   };
 
+  const handleViewSetlist = (setlistId: string) => {
+    router.push(`/setlist/${setlistId}`);
+  };
+
   const getBlockCounts = (blocks: SetlistBlock[]) => {
     const counts: { [key: string]: number } = {};
     blocks.forEach((block) => {
