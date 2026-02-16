@@ -172,18 +172,19 @@ async def analyze_song_with_ai(title: str, lyrics: str, description: str) -> Dic
         # Combine available text
         text_content = f"Title: {title}\n\nLyrics:\n{lyrics}\n\nDescription:\n{description}"
         
-        prompt = f"""Analyze this worship song and provide the following information in JSON format:
+        prompt = f"""Analiza esta canción de adoración y proporciona la siguiente información en formato JSON:
 
 {text_content}
 
-Provide your analysis as a JSON object with these fields:
-- bpm: estimated beats per minute (integer, e.g., 120)
-- key: musical key (e.g., "C", "G", "D major", "E minor")
-- mood: either "Fast/High-Energy" or "Slow/Intimate"
-- theme: a concise theological theme (e.g., "The holiness of God", "Grace and redemption", "Worship and adoration")
-- theme_keywords: list of 3-5 theological keywords
+Proporciona tu análisis como un objeto JSON con estos campos:
+- bpm: pulsaciones por minuto estimadas (número entero, ej: 120)
+- key: tonalidad musical (ej: "C", "G", "D mayor", "E menor")
+- mood: "Fast/High-Energy" o "Slow/Intimate"
+- theme: tema teológico conciso en español (ej: "La santidad de Dios", "Gracia y redención", "Adoración")
+- theme_keywords: lista de 3-5 palabras clave teológicas en español
 
-Respond ONLY with valid JSON, no other text."""
+IMPORTANTE: El campo "theme" DEBE estar en ESPAÑOL.
+Responde ÚNICAMENTE con JSON válido, sin otro texto."""
         
         message = UserMessage(text=prompt)
         response = await llm.send_message(message)
