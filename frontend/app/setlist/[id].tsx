@@ -178,7 +178,7 @@ export default function SetlistScreen() {
         {block.songs.map((song, index) => (
           <View key={index} style={styles.songCard}>
             <View style={styles.songCardHeader}>
-              <Ionicons name=\"musical-note\" size={24} color={block.color} />
+              <Ionicons name="musical-note" size={24} color={block.color} />
               <View style={styles.songCardInfo}>
                 <Text style={styles.songCardTitle} numberOfLines={1}>
                   {song.metadata.title}
