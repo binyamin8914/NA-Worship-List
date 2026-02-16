@@ -702,20 +702,31 @@ async def save_setlist(
 async def get_user_setlists(user: Dict[str, Any] = Depends(verify_firebase_token)):
     """Get all setlists for the authenticated user"""
     try:
-        # Simple query without ordering (Firestore doesn't need index for single field where)
-        setlists_ref = db.collection('setlists').where(filter=FieldFilter('user_id', '==', user['uid']))
+        # Simple query without complex filters
+        setlists_ref = db.collection('setlists')
         setlists = []
+        
         for doc in setlists_ref.stream():
             data = doc.to_dict()
+            # Only include setlists belonging to this user
+            if data.get('user_id') != user['uid']:
+                continue
+                
             # Convert Firestore timestamp to ISO string for JSON serialization
             if data.get('created_at'):
                 try:
-                    data['created_at'] = data['created_at'].isoformat() if hasattr(data['created_at'], 'isoformat') else str(data['created_at'])
+                    if hasattr(data['created_at'], 'isoformat'):
+                        data['created_at'] = data['created_at'].isoformat()
+                    else:
+                        data['created_at'] = str(data['created_at'])
                 except:
                     data['created_at'] = str(data['created_at'])
             if data.get('updated_at'):
                 try:
-                    data['updated_at'] = data['updated_at'].isoformat() if hasattr(data['updated_at'], 'isoformat') else str(data['updated_at'])
+                    if hasattr(data['updated_at'], 'isoformat'):
+                        data['updated_at'] = data['updated_at'].isoformat()
+                    else:
+                        data['updated_at'] = str(data['updated_at'])
                 except:
                     data['updated_at'] = str(data['updated_at'])
             setlists.append(data)
@@ -725,6 +736,8 @@ async def get_user_setlists(user: Dict[str, Any] = Depends(verify_firebase_token
         return {"setlists": setlists}
     except Exception as e:
         logger.error(f"Failed to fetch setlists: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.delete("/setlists/{setlist_id}")
