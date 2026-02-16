@@ -135,6 +135,10 @@ export class ApiClient {
     return this.request('/setlists');
   }
 
+  async getSetlistDetail(setlistId: string) {
+    return this.request(`/setlists/${setlistId}`);
+  }
+
   async deleteSetlist(setlistId: string) {
     return this.request(`/setlists/${setlistId}`, {
       method: 'DELETE',
