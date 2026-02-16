@@ -327,6 +327,13 @@ const styles = StyleSheet.create({
   deleteButton: {
     padding: 8,
   },
+  viewButton: {
+    padding: 8,
+  },
+  cardActions: {
+    flexDirection: 'row',
+    gap: 4,
+  },
   cardMetadata: {
     flexDirection: 'row',
     flexWrap: 'wrap',
