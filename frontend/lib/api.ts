@@ -84,10 +84,16 @@ export class ApiClient {
     });
   }
 
-  async searchByTheme(theme: string, limit: number = 10) {
+  async def searchByTheme(theme: string, limit: number = 10) {
     return this.request('/songs/search', {
       method: 'POST',
       body: JSON.stringify({ theme, limit }),
+    });
+  }
+
+  async getSuggestionsFor(songId: string) {
+    return this.request(`/songs/suggest?song_id=${songId}`, {
+      method: 'POST',
     });
   }
 }
