@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,15 +6,65 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
+import { apiClient } from '../../lib/api';
+import * as WebBrowser from 'expo-web-browser';
 
 export default function ProfileScreen() {
   const { user, signOut } = useAuth();
   const router = useRouter();
+  const [spotifyConnected, setSpotifyConnected] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(true);
+  const [connecting, setConnecting] = useState(false);
+
+  useEffect(() => {
+    checkSpotifyStatus();
+  }, []);
+
+  const checkSpotifyStatus = async () => {
+    try {
+      const token = await useAuth().getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const response = await apiClient.getSpotifyStatus();
+        setSpotifyConnected(response.connected);
+      }
+    } catch (error) {
+      console.error('Error checking Spotify status:', error);
+    } finally {
+      setCheckingStatus(false);
+    }
+  };
+
+  const handleConnectSpotify = async () => {
+    setConnecting(true);
+    try {
+      const token = await useAuth().getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const response = await apiClient.getSpotifyAuthUrl();
+        
+        const result = await WebBrowser.openAuthSessionAsync(
+          response.auth_url,
+          'https://worship-architect.preview.emergentagent.com'
+        );
+        
+        if (result.type === 'success') {
+          Alert.alert('Éxito', 'Spotify conectado correctamente');
+          checkSpotifyStatus();
+        }
+      }
+    } catch (error: any) {
+      Alert.alert('Error', 'No se pudo conectar con Spotify');
+    } finally {
+      setConnecting(false);
+    }
+  };
 
   const handleSignOut = async () => {
     Alert.alert(
@@ -260,5 +310,40 @@ const styles = StyleSheet.create({
   footerText: {
     fontSize: 12,
     color: QuadrangularTheme.text.disabled,
+  },
+  connectionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.background.secondary,
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.background.card,
+    marginBottom: 12,
+  },
+  connectionCardConnected: {
+    borderColor: '#1DB954',
+  },
+  connectionIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: QuadrangularTheme.background.card,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  connectionInfo: {
+    flex: 1,
+  },
+  connectionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
+    marginBottom: 4,
+  },
+  connectionSubtitle: {
+    fontSize: 13,
+    color: QuadrangularTheme.text.secondary,
   },
 });
