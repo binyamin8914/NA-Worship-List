@@ -84,7 +84,7 @@ export class ApiClient {
     });
   }
 
-  async def searchByTheme(theme: string, limit: number = 10) {
+  async searchByTheme(theme: string, limit: number = 10) {
     return this.request('/songs/search', {
       method: 'POST',
       body: JSON.stringify({ theme, limit }),
