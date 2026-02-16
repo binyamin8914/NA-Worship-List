@@ -552,6 +552,87 @@ async def suggest_similar_songs(
         logger.error(f"Suggestion failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+# ============================================================================
+# SPOTIFY INTEGRATION ENDPOINTS
+# ============================================================================
+
+@api_router.get("/auth/spotify/login")
+async def spotify_login(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Generate Spotify OAuth authorization URL"""
+    try:
+        state = user['uid']
+        auth_url = SpotifyService.get_authorization_url(state)
+        return {"auth_url": auth_url}
+    except Exception as e:
+        logger.error(f"Spotify login failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/auth/spotify/callback")
+async def spotify_callback(code: str, state: str):
+    """Handle Spotify OAuth callback"""
+    try:
+        tokens = SpotifyService.exchange_code_for_token(code)
+        user_token_ref = db.collection('user_tokens').document(state)
+        user_token_ref.set({
+            'spotify_access_token': tokens['access_token'],
+            'spotify_refresh_token': tokens['refresh_token'],
+            'spotify_expires_at': datetime.now() + timedelta(seconds=tokens['expires_in']),
+            'updated_at': datetime.now()
+        })
+        return {"success": True, "message": "Spotify conectado"}
+    except Exception as e:
+        logger.error(f"Spotify callback failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/spotify/status")
+async def get_spotify_status(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Check if user has Spotify connected"""
+    try:
+        token_doc = db.collection('user_tokens').document(user['uid']).get()
+        if not token_doc.exists:
+            return {"connected": False}
+        token_data = token_doc.to_dict()
+        has_spotify = 'spotify_access_token' in token_data
+        return {"connected": has_spotify}
+    except Exception as e:
+        return {"connected": False}
+
+@api_router.get("/spotify/playlists")
+async def get_spotify_playlists(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Get user's Spotify playlists"""
+    try:
+        token_doc = db.collection('user_tokens').document(user['uid']).get()
+        if not token_doc.exists:
+            raise HTTPException(status_code=404, detail="Spotify no conectado")
+        token_data = token_doc.to_dict()
+        access_token = token_data.get('spotify_access_token')
+        playlists = SpotifyService.get_user_playlists(access_token)
+        return {"playlists": playlists}
+    except Exception as e:
+        logger.error(f"Get playlists failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/youtube/search")
+async def search_youtube(query: str, max_results: int = 20):
+    """Search for music on YouTube"""
+    try:
+        ydl_opts = {'quiet': True, 'no_warnings': True, 'extract_flat': True}
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            results = ydl.extract_info(f"ytsearch{max_results}:{query} worship", download=False)
+            videos = []
+            if results and 'entries' in results:
+                for entry in results['entries']:
+                    videos.append({
+                        'id': entry.get('id'),
+                        'title': entry.get('title'),
+                        'channel': entry.get('uploader'),
+                        'url': f"https://www.youtube.com/watch?v={entry.get('id')}",
+                    })
+            return {"videos": videos}
+    except Exception as e:
+        logger.error(f"YouTube search failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 # Include router in app
 app.include_router(api_router)
 
