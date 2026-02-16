@@ -1054,17 +1054,54 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     backgroundColor: QuadrangularTheme.background.secondary,
     borderBottomWidth: 1,
     borderBottomColor: QuadrangularTheme.background.card,
   },
+  modalCloseButton: {
+    padding: 4,
+  },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: 'bold',
     color: QuadrangularTheme.text.primary,
   },
-  // Tab styles
+  // Tab styles - Fixed row
+  tabsRow: {
+    flexDirection: 'row',
+    backgroundColor: QuadrangularTheme.background.secondary,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    gap: 6,
+  },
+  tabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 8,
+    backgroundColor: QuadrangularTheme.background.card,
+    gap: 4,
+  },
+  tabBtnActive: {
+    backgroundColor: QuadrangularTheme.purple,
+  },
+  tabBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.secondary,
+  },
+  tabBtnTextActive: {
+    color: '#fff',
+  },
+  tabContentWrapper: {
+    flex: 1,
+  },
+  // Old tab styles (keep for compatibility)
   tabsContainer: {
     flexDirection: 'row',
     backgroundColor: QuadrangularTheme.background.secondary,
