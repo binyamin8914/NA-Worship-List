@@ -148,6 +148,13 @@ export class ApiClient {
       body: JSON.stringify(data),
     });
   }
+
+  async getYouTubeAISuggestions(data: { theme: string; block_type: string; existing_titles: string[] }) {
+    return this.request('/suggestions/youtube-ai', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
 }
 
 export const apiClient = new ApiClient();
