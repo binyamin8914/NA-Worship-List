@@ -96,6 +96,24 @@ export class ApiClient {
       method: 'POST',
     });
   }
+
+  // Spotify methods
+  async getSpotifyAuthUrl() {
+    return this.request('/auth/spotify/login');
+  }
+
+  async getSpotifyStatus() {
+    return this.request('/spotify/status');
+  }
+
+  async getSpotifyPlaylists() {
+    return this.request('/spotify/playlists');
+  }
+
+  // YouTube methods
+  async searchYouTube(query: string, maxResults: number = 20) {
+    return this.request(`/youtube/search?query=${encodeURIComponent(query)}&max_results=${maxResults}`);
+  }
 }
 
 export const apiClient = new ApiClient();
