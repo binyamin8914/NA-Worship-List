@@ -34,6 +34,9 @@ export default function SetlistScreen() {
   const [currentBlock, setCurrentBlock] = useState<SetlistBlock | null>(null);
   const [suggestions, setSuggestions] = useState<Song[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [listName, setListName] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     initializeBlocks();
@@ -163,6 +166,63 @@ export default function SetlistScreen() {
     });
 
     setBlocks(updatedBlocks);
+  };
+
+  const getTotalSongs = () => {
+    return blocks.reduce((total, block) => total + block.songs.length, 0);
+  };
+
+  const getMaxSongs = () => {
+    return blocks.reduce((total, block) => total + block.maxSongs, 0);
+  };
+
+  const isListComplete = () => {
+    return blocks.every((block) => block.songs.length === block.maxSongs);
+  };
+
+  const handleSaveList = () => {
+    if (getTotalSongs() === 0) {
+      Alert.alert('Error', 'Agrega al menos una canción a la lista');
+      return;
+    }
+    setShowSaveModal(true);
+  };
+
+  const handleConfirmSave = async () => {
+    if (!listName.trim()) {
+      Alert.alert('Error', 'Por favor ingresa un nombre para la lista');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      // TODO: Guardar en Firestore
+      console.log('Guardando lista:', {
+        name: listName,
+        theme: params.theme,
+        blocks: blocks.map((b) => ({
+          type: b.type,
+          songs: b.songs.map((s) => s.id),
+        })),
+      });
+
+      Alert.alert(
+        '¡Éxito!',
+        `Lista "${listName}" guardada correctamente`,
+        [
+          {
+            text: 'Ver Mis Listas',
+            onPress: () => router.replace('/(tabs)/planner'),
+          },
+        ]
+      );
+
+      setShowSaveModal(false);
+    } catch (error: any) {
+      Alert.alert('Error', 'No se pudo guardar la lista');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const renderBlock = (block: SetlistBlock) => (
@@ -341,16 +401,37 @@ export default function SetlistScreen() {
         <View style={styles.headerInfo}>
           <Text style={styles.headerTitle}>Lista de Adoración</Text>
           <Text style={styles.headerSubtitle}>
-            Tema: {params.theme || 'Sin tema'}
+            {getTotalSongs()}/{getMaxSongs()} canciones
           </Text>
         </View>
+        {getTotalSongs() > 0 && (
+          <TouchableOpacity
+            style={styles.saveButton}
+            onPress={handleSaveList}
+          >
+            <Ionicons name="checkmark-circle" size={28} color={QuadrangularTheme.purple} />
+          </TouchableOpacity>
+        )}
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {blocks.map((block) => renderBlock(block))}
+        
+        {getTotalSongs() > 0 && (
+          <TouchableOpacity
+            style={styles.saveListButton}
+            onPress={handleSaveList}
+          >
+            <Ionicons name="save" size={20} color="#fff" />
+            <Text style={styles.saveListButtonText}>
+              {isListComplete() ? 'Guardar Lista Completa' : 'Guardar Lista'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
 
       {renderSuggestionsModal()}
+      {renderSaveModal()}
     </View>
   );
 }
