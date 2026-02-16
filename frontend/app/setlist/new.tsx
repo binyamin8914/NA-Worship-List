@@ -127,10 +127,44 @@ export default function SetlistScreen() {
   const handleAddSong = async (block: SetlistBlock) => {
     setCurrentBlock(block);
     setShowSuggestions(true);
-    setActiveTab('biblioteca');
+    setActiveTab('ia');
     setSearchQuery('');
+    setAiSuggestions([]);
+    setAiMessage('');
     loadLibrarySongs(block);
     checkSpotifyStatus();
+    // Auto-load AI suggestions
+    loadAISuggestions(block);
+  };
+
+  const loadAISuggestions = async (block: SetlistBlock) => {
+    setLoadingAI(true);
+    setAiMessage('');
+    setAiSuggestions([]);
+    
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        
+        // Get IDs of songs already in setlist
+        const existingSongIds = blocks.flatMap(b => b.songs.map(s => s.id));
+        
+        const response = await apiClient.getAISuggestions({
+          theme: params.theme as string || 'adoración',
+          block_type: block.type,
+          existing_songs: existingSongIds,
+        });
+        
+        setAiSuggestions(response.suggestions || []);
+        setAiMessage(response.ai_message || '');
+      }
+    } catch (error: any) {
+      console.error('AI suggestions error:', error);
+      setAiMessage('No se pudieron cargar las sugerencias de IA');
+    } finally {
+      setLoadingAI(false);
+    }
   };
 
   const loadLibrarySongs = async (block: SetlistBlock) => {
