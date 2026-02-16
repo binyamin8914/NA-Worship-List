@@ -1069,15 +1069,22 @@ const styles = StyleSheet.create({
   },
   tabContent: {
     padding: 16,
+    paddingTop: 8,
     gap: 8,
   },
   // Search
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    margin: 12,
+    marginBottom: 0,
+    gap: 8,
+  },
   searchContainer: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: QuadrangularTheme.background.secondary,
-    margin: 16,
-    marginBottom: 0,
     paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
@@ -1086,32 +1093,73 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    height: 44,
+    height: 42,
     color: QuadrangularTheme.text.primary,
-    fontSize: 15,
+    fontSize: 14,
+  },
+  aiSuggestButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  // AI Suggestions Section
+  aiSuggestionsSection: {
+    marginBottom: 16,
+  },
+  aiSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+  },
+  aiSectionTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: QuadrangularTheme.purple,
+  },
+  aiSectionMessage: {
+    fontSize: 12,
+    color: QuadrangularTheme.text.secondary,
+    fontStyle: 'italic',
+    marginBottom: 10,
+    paddingHorizontal: 4,
+  },
+  aiSongItemHighlight: {
+    borderColor: QuadrangularTheme.purple,
+    marginBottom: 8,
+  },
+  aiIndicator: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   // Song items
   songItem: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: QuadrangularTheme.background.secondary,
-    padding: 14,
+    padding: 12,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: QuadrangularTheme.background.card,
-    gap: 12,
+    gap: 10,
+    marginBottom: 6,
   },
   songItemInfo: {
     flex: 1,
   },
   songItemTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
     color: QuadrangularTheme.text.primary,
     marginBottom: 2,
   },
   songItemArtist: {
-    fontSize: 13,
+    fontSize: 12,
     color: QuadrangularTheme.text.secondary,
   },
   playlistItem: {
