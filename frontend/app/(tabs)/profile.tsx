@@ -7,6 +7,7 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,26 +17,27 @@ import { apiClient } from '../../lib/api';
 import * as WebBrowser from 'expo-web-browser';
 
 export default function ProfileScreen() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, getIdToken } = useAuth();
   const router = useRouter();
   const [spotifyConnected, setSpotifyConnected] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(true);
   const [connecting, setConnecting] = useState(false);
 
   useEffect(() => {
-    checkSpotifyStatus();
+    checkConnectionStatus();
   }, []);
 
-  const checkSpotifyStatus = async () => {
+  const checkConnectionStatus = async () => {
+    setCheckingStatus(true);
     try {
-      const token = await useAuth().getIdToken();
+      const token = await getIdToken();
       if (token) {
         apiClient.setToken(token);
         const response = await apiClient.getSpotifyStatus();
         setSpotifyConnected(response.connected);
       }
     } catch (error) {
-      console.error('Error checking Spotify status:', error);
+      console.error('Error checking status:', error);
     } finally {
       setCheckingStatus(false);
     }
@@ -44,23 +46,25 @@ export default function ProfileScreen() {
   const handleConnectSpotify = async () => {
     setConnecting(true);
     try {
-      const token = await useAuth().getIdToken();
+      const token = await getIdToken();
       if (token) {
         apiClient.setToken(token);
         const response = await apiClient.getSpotifyAuthUrl();
         
+        // Open Spotify auth in browser
         const result = await WebBrowser.openAuthSessionAsync(
           response.auth_url,
-          'https://liturgy-flow.preview.emergentagent.com'
+          'https://liturgy-flow.preview.emergentagent.com/auth/spotify/callback'
         );
         
         if (result.type === 'success') {
           Alert.alert('Éxito', 'Spotify conectado correctamente');
-          checkSpotifyStatus();
+          checkConnectionStatus();
         }
       }
     } catch (error: any) {
-      Alert.alert('Error', 'No se pudo conectar con Spotify');
+      console.error('Spotify connection error:', error);
+      Alert.alert('Error', 'No se pudo conectar con Spotify. Intenta nuevamente.');
     } finally {
       setConnecting(false);
     }
@@ -86,6 +90,7 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView style={styles.container}>
+      {/* Header */}
       <View style={styles.header}>
         <View style={styles.avatarContainer}>
           <Ionicons name="person" size={48} color="#fff" />
@@ -93,16 +98,69 @@ export default function ProfileScreen() {
         <Text style={styles.email}>{user?.email}</Text>
       </View>
 
+      {/* Conexiones */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Conexiones de Música</Text>
+        
+        {/* Spotify Connection */}
+        <TouchableOpacity
+          style={[
+            styles.connectionCard,
+            spotifyConnected && styles.connectionCardConnected,
+          ]}
+          onPress={!spotifyConnected ? handleConnectSpotify : undefined}
+          disabled={connecting || spotifyConnected}
+        >
+          <View style={[styles.connectionIcon, { backgroundColor: '#1DB954' }]}>
+            <Ionicons name="logo-spotify" size={28} color="#fff" />
+          </View>
+          <View style={styles.connectionInfo}>
+            <Text style={styles.connectionTitle}>Spotify</Text>
+            <Text style={styles.connectionSubtitle}>
+              {checkingStatus
+                ? 'Verificando...'
+                : spotifyConnected
+                ? '✓ Conectado'
+                : 'Toca para conectar'}
+            </Text>
+          </View>
+          {connecting ? (
+            <ActivityIndicator color="#1DB954" />
+          ) : spotifyConnected ? (
+            <Ionicons name="checkmark-circle" size={28} color="#1DB954" />
+          ) : (
+            <Ionicons name="add-circle-outline" size={28} color={QuadrangularTheme.text.secondary} />
+          )}
+        </TouchableOpacity>
+
+        {/* YouTube Music Info */}
+        <View style={styles.connectionCard}>
+          <View style={[styles.connectionIcon, { backgroundColor: '#FF0000' }]}>
+            <Ionicons name="logo-youtube" size={28} color="#fff" />
+          </View>
+          <View style={styles.connectionInfo}>
+            <Text style={styles.connectionTitle}>YouTube Music</Text>
+            <Text style={styles.connectionSubtitle}>
+              ✓ Disponible (sin cuenta)
+            </Text>
+          </View>
+          <Ionicons name="checkmark-circle" size={28} color="#FF0000" />
+        </View>
+      </View>
+
+      {/* Acerca de */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Acerca de</Text>
         <View style={styles.infoCard}>
           <Text style={styles.infoText}>
-            Worship Architect te ayuda a crear listas de adoración dinámicas usando
-            búsqueda semántica con IA y análisis de teoría musical.
+            Worship List te ayuda a crear listas de adoración dinámicas usando
+            búsqueda semántica con IA y análisis de teoría musical. Importa canciones
+            desde YouTube o conecta tu Spotify para obtener sugerencias inteligentes.
           </Text>
         </View>
       </View>
 
+      {/* Características */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Características</Text>
         
@@ -125,7 +183,7 @@ export default function ProfileScreen() {
           <View style={styles.featureInfo}>
             <Text style={styles.featureTitle}>Sugerencias Inteligentes</Text>
             <Text style={styles.featureText}>
-              IA sugiere canciones basadas en BPM y tema teológico
+              IA sugiere canciones basadas en BPM, tema y fuente
             </Text>
           </View>
         </View>
@@ -135,9 +193,9 @@ export default function ProfileScreen() {
             <Ionicons name="search" size={24} color="#fff" />
           </View>
           <View style={styles.featureInfo}>
-            <Text style={styles.featureTitle}>Búsqueda Semántica</Text>
+            <Text style={styles.featureTitle}>YouTube + Spotify</Text>
             <Text style={styles.featureText}>
-              Encuentra canciones por contexto teológico, no solo palabras
+              Busca e importa desde YouTube o usa tus playlists de Spotify
             </Text>
           </View>
         </View>
@@ -147,14 +205,15 @@ export default function ProfileScreen() {
             <Ionicons name="musical-notes" size={24} color="#fff" />
           </View>
           <View style={styles.featureInfo}>
-            <Text style={styles.featureTitle}>Importación YouTube</Text>
+            <Text style={styles.featureTitle}>Análisis con IA</Text>
             <Text style={styles.featureText}>
-              Agrega canciones directamente desde YouTube con análisis IA
+              Gemini analiza las canciones para extraer BPM, tonalidad y tema
             </Text>
           </View>
         </View>
       </View>
 
+      {/* Simbología Cuadrangular */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Simbología Cuadrangular</Text>
         <View style={styles.symbolCard}>
@@ -175,13 +234,15 @@ export default function ProfileScreen() {
         </View>
       </View>
 
+      {/* Sign Out Button */}
       <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
         <Ionicons name="log-out-outline" size={20} color={QuadrangularTheme.error} />
         <Text style={styles.signOutText}>Cerrar Sesión</Text>
       </TouchableOpacity>
 
+      {/* Footer */}
       <View style={styles.footer}>
-        <Text style={styles.footerText}>Versión 2.0.0</Text>
+        <Text style={styles.footerText}>Worship List v2.0.0</Text>
         <Text style={styles.footerText}>Tema Cuadrangular</Text>
       </View>
     </ScrollView>
@@ -218,11 +279,47 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   sectionTitle: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: 'bold',
     color: QuadrangularTheme.text.primary,
     marginBottom: 12,
   },
+  // Connection cards
+  connectionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.background.secondary,
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.background.card,
+    marginBottom: 12,
+  },
+  connectionCardConnected: {
+    borderColor: '#1DB954',
+  },
+  connectionIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  connectionInfo: {
+    flex: 1,
+  },
+  connectionTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
+    marginBottom: 4,
+  },
+  connectionSubtitle: {
+    fontSize: 14,
+    color: QuadrangularTheme.text.secondary,
+  },
+  // Info card
   infoCard: {
     backgroundColor: QuadrangularTheme.background.secondary,
     borderRadius: 12,
@@ -233,39 +330,41 @@ const styles = StyleSheet.create({
   infoText: {
     fontSize: 14,
     color: QuadrangularTheme.text.secondary,
-    lineHeight: 20,
+    lineHeight: 22,
   },
+  // Feature cards
   featureCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: QuadrangularTheme.background.secondary,
     borderRadius: 12,
-    padding: 16,
+    padding: 14,
     borderWidth: 1,
     borderColor: QuadrangularTheme.background.card,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   featureIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
   },
   featureInfo: {
     flex: 1,
-    marginLeft: 16,
+    marginLeft: 14,
   },
   featureTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
     color: QuadrangularTheme.text.primary,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   featureText: {
-    fontSize: 14,
+    fontSize: 13,
     color: QuadrangularTheme.text.secondary,
   },
+  // Symbol cards
   symbolCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -284,6 +383,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: QuadrangularTheme.text.primary,
   },
+  // Sign out
   signOutButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -302,6 +402,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: QuadrangularTheme.error,
   },
+  // Footer
   footer: {
     alignItems: 'center',
     paddingBottom: 32,
@@ -310,40 +411,5 @@ const styles = StyleSheet.create({
   footerText: {
     fontSize: 12,
     color: QuadrangularTheme.text.disabled,
-  },
-  connectionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: QuadrangularTheme.background.secondary,
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: QuadrangularTheme.background.card,
-    marginBottom: 12,
-  },
-  connectionCardConnected: {
-    borderColor: '#1DB954',
-  },
-  connectionIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: QuadrangularTheme.background.card,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  connectionInfo: {
-    flex: 1,
-  },
-  connectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: QuadrangularTheme.text.primary,
-    marginBottom: 4,
-  },
-  connectionSubtitle: {
-    fontSize: 13,
-    color: QuadrangularTheme.text.secondary,
   },
 });
