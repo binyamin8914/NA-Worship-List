@@ -52,7 +52,7 @@ curl -X POST 'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=AIza
 ## How to Test the App
 
 ### Step 1: Open the App
-Go to: https://worship-architect.preview.emergentagent.com
+Go to: https://liturgy-flow.preview.emergentagent.com
 
 ### Step 2: Open Browser Console (F12)
 You should see:

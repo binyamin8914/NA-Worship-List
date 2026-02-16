@@ -21,7 +21,7 @@ from firebase_admin import credentials, auth as firebase_auth
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
-BASE_URL = "https://worship-architect.preview.emergentagent.com/api"
+BASE_URL = "https://liturgy-flow.preview.emergentagent.com/api"
 TEST_YOUTUBE_URL = "https://www.youtube.com/watch?v=KpJJ6hcGUcg"
 
 class DirectBackendTester:

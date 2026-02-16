@@ -13,7 +13,7 @@ import subprocess
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
-BASE_URL = "https://worship-architect.preview.emergentagent.com/api"
+BASE_URL = "https://liturgy-flow.preview.emergentagent.com/api"
 
 class FocusedBackendTester:
     def __init__(self):

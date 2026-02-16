@@ -22,7 +22,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 # Configuration
-BASE_URL = "https://worship-architect.preview.emergentagent.com/api"
+BASE_URL = "https://liturgy-flow.preview.emergentagent.com/api"
 TEST_USER_ID = "test-user-123"
 TEST_YOUTUBE_URL = "https://www.youtube.com/watch?v=KpJJ6hcGUcg"  # "How Great Is Our God" by Chris Tomlin
 

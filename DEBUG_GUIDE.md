@@ -3,7 +3,7 @@
 ## How to Check Console Logs
 
 ### For Web (Chrome/Firefox):
-1. Open the app: https://worship-architect.preview.emergentagent.com
+1. Open the app: https://liturgy-flow.preview.emergentagent.com
 2. Right-click → "Inspect" or press F12
 3. Go to the "Console" tab
 4. Look for logs starting with:
@@ -101,7 +101,7 @@ EXPO_PUBLIC_FIREBASE_APP_ID=1:649746050994:web:fc0d80c1e3f4f0a0f22c11
 ## Testing Steps
 
 ### 1. Test Sign Up
-1. Go to https://worship-architect.preview.emergentagent.com
+1. Go to https://liturgy-flow.preview.emergentagent.com
 2. Click "Sign Up" link
 3. Enter:
    - Email: `test001@worshiparchitect.com`

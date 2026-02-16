@@ -51,7 +51,7 @@ export default function ProfileScreen() {
         
         const result = await WebBrowser.openAuthSessionAsync(
           response.auth_url,
-          'https://worship-architect.preview.emergentagent.com'
+          'https://liturgy-flow.preview.emergentagent.com'
         );
         
         if (result.type === 'success') {

@@ -88,7 +88,7 @@ Once Identity Platform API is enabled:
 
 ## 📱 Access the App
 
-- **Web Preview**: https://worship-architect.preview.emergentagent.com
+- **Web Preview**: https://liturgy-flow.preview.emergentagent.com
 - **Expo Go**: Scan the QR code in the terminal to test on your mobile device
 
 ---
