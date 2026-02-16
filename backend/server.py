@@ -20,7 +20,7 @@ from youtube_transcript_api import YouTubeTranscriptApi
 import yt_dlp
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
-from datetime import datetime, timedelta
+from datetime import timedelta
 import secrets
 
 # Import services
@@ -594,7 +594,7 @@ async def get_spotify_status(user: Dict[str, Any] = Depends(verify_firebase_toke
         token_data = token_doc.to_dict()
         has_spotify = 'spotify_access_token' in token_data
         return {"connected": has_spotify}
-    except Exception as e:
+    except Exception:
         return {"connected": False}
 
 @api_router.get("/spotify/playlists")
