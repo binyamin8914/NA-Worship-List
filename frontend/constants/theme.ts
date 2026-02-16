@@ -146,7 +146,7 @@ export const Texts = {
     alreadyHaveAccount: '¿Ya tienes cuenta?',
     dontHaveAccount: '¿No tienes cuenta?',
     signInToContinue: 'Inicia sesión para continuar',
-    joinWorshipArchitect: 'Únete a Worship Architect',
+    joinWorshipList: 'Únete a Worship List',
   },
   
   // Común
