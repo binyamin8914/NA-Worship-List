@@ -196,19 +196,20 @@ export default function SetupScreen() {
         </View>
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>{Texts.setup.theme}</Text>
+      {/* Tema del Sermón */}
+      <View style={styles.compactSection}>
+        <Text style={styles.blockTitle}>{Texts.setup.theme}</Text>
         <View style={styles.inputContainer}>
           <Ionicons
             name="bulb-outline"
-            size={20}
-            color={QuadrangularTheme.text.secondary}
+            size={18}
+            color={QuadrangularTheme.dark.text.secondary}
             style={styles.inputIcon}
           />
           <TextInput
             style={styles.input}
             placeholder={Texts.setup.themePlaceholder}
-            placeholderTextColor={QuadrangularTheme.text.disabled}
+            placeholderTextColor={QuadrangularTheme.dark.text.disabled}
             value={theme}
             onChangeText={setTheme}
           />
