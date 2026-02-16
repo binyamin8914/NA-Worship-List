@@ -701,8 +701,10 @@ async def save_setlist(
 async def get_user_setlists(user: Dict[str, Any] = Depends(verify_firebase_token)):
     """Get all setlists for the authenticated user"""
     try:
-        setlists_ref = db.collection('setlists').where('user_id', '==', user['uid']).order_by('created_at', direction='DESCENDING')
+        setlists_ref = db.collection('setlists').where('user_id', '==', user['uid'])
         setlists = [doc.to_dict() for doc in setlists_ref.stream()]
+        # Sort by created_at descending (newest first)
+        setlists.sort(key=lambda x: x.get('created_at', datetime.min), reverse=True)
         return {"setlists": setlists}
     except Exception as e:
         logger.error(f"Failed to fetch setlists: {e}")
