@@ -41,7 +41,7 @@ interface SpotifyTrack {
   external_urls: { spotify: string };
 }
 
-type SuggestionTab = 'youtube' | 'spotify' | 'biblioteca';
+type SuggestionTab = 'ia' | 'youtube' | 'spotify' | 'biblioteca';
 
 export default function SetlistScreen() {
   const params = useLocalSearchParams();
@@ -54,7 +54,7 @@ export default function SetlistScreen() {
   const [currentBlock, setCurrentBlock] = useState<SetlistBlock | null>(null);
   
   // Suggestions state
-  const [activeTab, setActiveTab] = useState<SuggestionTab>('biblioteca');
+  const [activeTab, setActiveTab] = useState<SuggestionTab>('ia');
   const [librarySongs, setLibrarySongs] = useState<Song[]>([]);
   const [youtubeResults, setYoutubeResults] = useState<YouTubeVideo[]>([]);
   const [spotifyConnected, setSpotifyConnected] = useState(false);
@@ -62,6 +62,11 @@ export default function SetlistScreen() {
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [importing, setImporting] = useState(false);
+  
+  // AI Suggestions state
+  const [aiSuggestions, setAiSuggestions] = useState<Song[]>([]);
+  const [aiMessage, setAiMessage] = useState('');
+  const [loadingAI, setLoadingAI] = useState(false);
   
   // Save modal state
   const [showSaveModal, setShowSaveModal] = useState(false);
