@@ -121,7 +121,7 @@ export default function SetupScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={QuadrangularTheme.text.primary} />
+          <Ionicons name="arrow-back" size={24} color={QuadrangularTheme.dark.text.primary} />
         </TouchableOpacity>
         <View>
           <Text style={styles.title}>{Texts.setup.title}</Text>
