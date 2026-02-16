@@ -110,6 +110,14 @@ export class ApiClient {
     return this.request('/spotify/playlists');
   }
 
+  async getSpotifyPlaylistTracks(playlistId: string) {
+    return this.request(`/spotify/playlist/${playlistId}/tracks`);
+  }
+
+  async searchSpotify(query: string, limit: number = 20) {
+    return this.request(`/spotify/search?query=${encodeURIComponent(query)}&limit=${limit}`);
+  }
+
   // YouTube methods
   async searchYouTube(query: string, maxResults: number = 20) {
     return this.request(`/youtube/search?query=${encodeURIComponent(query)}&max_results=${maxResults}`);
