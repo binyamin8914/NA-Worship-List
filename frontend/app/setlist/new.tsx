@@ -296,6 +296,54 @@ export default function SetlistScreen() {
       presentationStyle="pageSheet"
       onRequestClose={() => setShowSuggestions(false)}
     >
+
+  const renderSaveModal = () => (
+    <Modal
+      visible={showSaveModal}
+      animationType="fade"
+      transparent
+      onRequestClose={() => setShowSaveModal(false)}
+    >
+      <View style={styles.saveModalOverlay}>
+        <View style={styles.saveModalContent}>
+          <Ionicons name="save" size={48} color={QuadrangularTheme.purple} />
+          <Text style={styles.saveModalTitle}>Guardar Lista</Text>
+          <Text style={styles.saveModalSubtitle}>
+            Dale un nombre a tu lista de adoración
+          </Text>
+          
+          <TextInput
+            style={styles.saveModalInput}
+            placeholder="Ej: Culto Domingo 16 Feb"
+            placeholderTextColor={QuadrangularTheme.text.disabled}
+            value={listName}
+            onChangeText={setListName}
+            autoFocus
+          />
+          
+          <View style={styles.saveModalButtons}>
+            <TouchableOpacity
+              style={[styles.saveModalButton, styles.saveModalButtonCancel]}
+              onPress={() => setShowSaveModal(false)}
+            >
+              <Text style={styles.saveModalButtonTextCancel}>Cancelar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.saveModalButton, styles.saveModalButtonConfirm]}
+              onPress={handleConfirmSave}
+              disabled={saving}
+            >
+              {saving ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <Text style={styles.saveModalButtonText}>Guardar</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
       <View style={styles.modalContainer}>
         <View style={styles.modalHeader}>
           <TouchableOpacity onPress={() => setShowSuggestions(false)}>
