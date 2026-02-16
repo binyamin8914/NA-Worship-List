@@ -216,9 +216,10 @@ export default function SetupScreen() {
         </View>
       </View>
 
-      <View style={styles.section}>
-        <View style={styles.toggleRowSpaceBetween}>
-          <Text style={styles.sectionTitle}>{Texts.setup.keyPreference}</Text>
+      {/* Preferencia de Tonalidad */}
+      <View style={styles.compactSection}>
+        <View style={styles.blockRowSpaceBetween}>
+          <Text style={styles.blockTitle}>{Texts.setup.keyPreference}</Text>
           <TouchableOpacity
             style={[
               styles.switch,
@@ -236,17 +237,17 @@ export default function SetupScreen() {
           </TouchableOpacity>
         </View>
         {!skipKey && (
-          <View style={styles.inputContainer}>
+          <View style={[styles.inputContainer, { marginTop: 10 }]}>
             <Ionicons
               name="musical-note"
-              size={20}
-              color={QuadrangularTheme.text.secondary}
+              size={18}
+              color={QuadrangularTheme.dark.text.secondary}
               style={styles.inputIcon}
             />
             <TextInput
               style={styles.input}
               placeholder={Texts.setup.keyPlaceholder}
-              placeholderTextColor={QuadrangularTheme.text.disabled}
+              placeholderTextColor={QuadrangularTheme.dark.text.disabled}
               value={keyPreference}
               onChangeText={setKeyPreference}
             />
