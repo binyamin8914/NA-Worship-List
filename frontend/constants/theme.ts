@@ -1,31 +1,52 @@
 // Tema Cuadrangular - Colores oficiales de la Iglesia Cuadrangular
 export const QuadrangularTheme = {
-  // Colores principales
+  // Colores principales (siempre iguales)
   purple: '#6B46C1', // Morado - Jesucristo como Rey
   yellow: '#F6AD55', // Amarillo - Jesucristo como Sanador
   red: '#E53E3E', // Rojo - Jesucristo como Salvador
   blue: '#3182CE', // Azul - Jesucristo como Bautizador
   
-  // Colores de fondo
-  background: {
-    primary: '#0A0A0A',
-    secondary: '#1A1A1A',
-    card: '#2A2A2A',
+  // Colores de fondo - DARK MODE
+  dark: {
+    background: {
+      primary: '#0A0A0A',
+      secondary: '#1A1A1A',
+      card: '#2A2A2A',
+    },
+    text: {
+      primary: '#FFFFFF',
+      secondary: '#A0AEC0',
+      disabled: '#4A5568',
+    },
   },
   
-  // Colores de texto
-  text: {
-    primary: '#FFFFFF',
-    secondary: '#A0AEC0',
-    disabled: '#4A5568',
+  // Colores de fondo - LIGHT MODE
+  light: {
+    background: {
+      primary: '#FFFFFF',
+      secondary: '#F7FAFC',
+      card: '#EDF2F7',
+    },
+    text: {
+      primary: '#1A202C',
+      secondary: '#4A5568',
+      disabled: '#A0AEC0',
+    },
   },
   
-  // Estados
+  // Estados (siempre iguales)
   success: '#48BB78',
   warning: '#F6AD55',
   error: '#E53E3E',
   info: '#3182CE',
 };
+
+// Función helper para obtener tema según modo
+export const getTheme = (isDark: boolean) => ({
+  ...QuadrangularTheme,
+  background: isDark ? QuadrangularTheme.dark.background : QuadrangularTheme.light.background,
+  text: isDark ? QuadrangularTheme.dark.text : QuadrangularTheme.light.text,
+});
 
 // Mapeo de bloques a colores
 export const BlockColors = {
