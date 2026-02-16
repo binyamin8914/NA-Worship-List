@@ -663,6 +663,199 @@ async def search_youtube(query: str, max_results: int = 20):
         logger.error(f"YouTube search failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+# ============================================================================
+# SETLIST MANAGEMENT ENDPOINTS
+# ============================================================================
+
+class SaveSetlistRequest(BaseModel):
+    name: str
+    theme: str
+    blocks: List[Dict[str, Any]]  # [{type: "rapidas", songs: ["song_id1", ...]}]
+
+@api_router.post("/setlists")
+async def save_setlist(
+    request: SaveSetlistRequest,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """Save a new setlist to Firestore"""
+    try:
+        setlist_data = {
+            'user_id': user['uid'],
+            'name': request.name,
+            'theme': request.theme,
+            'blocks': request.blocks,
+            'created_at': datetime.now(),
+            'updated_at': datetime.now()
+        }
+        
+        setlist_ref = db.collection('setlists').document()
+        setlist_data['id'] = setlist_ref.id
+        setlist_ref.set(setlist_data)
+        
+        return {"success": True, "setlist": setlist_data, "message": "Lista guardada correctamente"}
+    except Exception as e:
+        logger.error(f"Save setlist failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/setlists")
+async def get_user_setlists(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Get all setlists for the authenticated user"""
+    try:
+        setlists_ref = db.collection('setlists').where('user_id', '==', user['uid']).order_by('created_at', direction='DESCENDING')
+        setlists = [doc.to_dict() for doc in setlists_ref.stream()]
+        return {"setlists": setlists}
+    except Exception as e:
+        logger.error(f"Failed to fetch setlists: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.delete("/setlists/{setlist_id}")
+async def delete_setlist(
+    setlist_id: str,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """Delete a setlist"""
+    try:
+        setlist_ref = db.collection('setlists').document(setlist_id)
+        setlist = setlist_ref.get()
+        
+        if not setlist.exists:
+            raise HTTPException(status_code=404, detail="Lista no encontrada")
+        
+        setlist_data = setlist.to_dict()
+        if setlist_data['user_id'] != user['uid']:
+            raise HTTPException(status_code=403, detail="No autorizado")
+        
+        setlist_ref.delete()
+        return {"success": True, "message": "Lista eliminada"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to delete setlist: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ============================================================================
+# AI SUGGESTIONS ENDPOINT
+# ============================================================================
+
+class AISuggestionRequest(BaseModel):
+    theme: str
+    block_type: str  # "rapidas", "lentas", "ofrenda", "final"
+    existing_songs: List[str] = []  # Song IDs already in the setlist
+
+@api_router.post("/suggestions/ai")
+async def get_ai_suggestions(
+    request: AISuggestionRequest,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """Get AI-powered song suggestions based on theme and block requirements"""
+    try:
+        # Get user's library
+        songs_ref = db.collection('songs').where('user_id', '==', user['uid'])
+        all_songs = [doc.to_dict() for doc in songs_ref.stream()]
+        
+        # Filter out songs already in setlist
+        available_songs = [s for s in all_songs if s.get('id') not in request.existing_songs]
+        
+        if not available_songs:
+            return {"suggestions": [], "ai_message": "No hay canciones disponibles en tu biblioteca. Importa más canciones desde YouTube."}
+        
+        # Determine mood filter based on block type
+        mood_filter = None
+        if request.block_type == 'rapidas':
+            mood_filter = 'Fast/High-Energy'
+        elif request.block_type in ['lentas', 'final']:
+            mood_filter = 'Slow/Intimate'
+        
+        # Filter by mood if applicable
+        if mood_filter:
+            filtered_songs = [s for s in available_songs if s.get('metadata', {}).get('mood') == mood_filter]
+            if not filtered_songs:
+                filtered_songs = available_songs  # Fallback to all if no matches
+        else:
+            filtered_songs = available_songs
+        
+        # Use Gemini to rank/suggest songs
+        llm = LlmChat(
+            api_key=os.getenv('EMERGENT_LLM_KEY'),
+            session_id=f"suggestion_{datetime.now().timestamp()}",
+            system_message="Eres un experto en música de adoración y liturgia. Tu rol es sugerir canciones apropiadas para servicios de culto."
+        )
+        llm.with_model("gemini", "gemini-2.5-pro")
+        
+        # Build song list for AI
+        song_list = []
+        for i, song in enumerate(filtered_songs[:15]):  # Limit to 15 songs for prompt
+            metadata = song.get('metadata', {})
+            song_list.append(f"{i+1}. {metadata.get('title', 'Sin título')} - BPM: {metadata.get('bpm', 'N/A')}, Tonalidad: {metadata.get('key', 'N/A')}, Tema: {metadata.get('theme', 'N/A')}")
+        
+        block_names = {
+            'rapidas': 'canciones rápidas/de alabanza',
+            'lentas': 'canciones lentas/de adoración íntima',
+            'ofrenda': 'canciones para el momento de ofrenda',
+            'final': 'canto final/de despedida'
+        }
+        
+        prompt = f"""Tema del sermón: "{request.theme}"
+Tipo de bloque: {block_names.get(request.block_type, request.block_type)}
+
+Canciones disponibles en la biblioteca:
+{chr(10).join(song_list)}
+
+Basándote en el tema del sermón y el tipo de bloque, sugiere las 3 mejores canciones de la lista.
+Responde ÚNICAMENTE en este formato JSON:
+{{
+  "suggestions": [1, 2, 3],
+  "reasoning": "Breve explicación en español de por qué estas canciones son apropiadas"
+}}
+
+Donde los números son los índices de las canciones sugeridas."""
+
+        message = UserMessage(text=prompt)
+        response = await llm.send_message(message)
+        
+        # Parse AI response
+        try:
+            json_match = re.search(r'\{[^}]+\}', response, re.DOTALL)
+            if json_match:
+                ai_result = json.loads(json_match.group(0))
+                suggested_indices = ai_result.get('suggestions', [])
+                reasoning = ai_result.get('reasoning', '')
+                
+                # Get suggested songs
+                suggested_songs = []
+                for idx in suggested_indices:
+                    if 1 <= idx <= len(filtered_songs):
+                        suggested_songs.append(filtered_songs[idx - 1])
+                
+                return {
+                    "suggestions": suggested_songs,
+                    "ai_message": reasoning,
+                    "source": "gemini"
+                }
+        except:
+            pass
+        
+        # Fallback: return first 3 filtered songs
+        return {
+            "suggestions": filtered_songs[:3],
+            "ai_message": f"Sugerencias basadas en el tipo de bloque ({request.block_type})",
+            "source": "fallback"
+        }
+        
+    except Exception as e:
+        logger.error(f"AI suggestions failed: {e}")
+        # Return fallback suggestions from library
+        try:
+            songs_ref = db.collection('songs').where('user_id', '==', user['uid'])
+            all_songs = [doc.to_dict() for doc in songs_ref.stream()][:3]
+            return {
+                "suggestions": all_songs,
+                "ai_message": "Sugerencias de tu biblioteca",
+                "source": "fallback"
+            }
+        except:
+            return {"suggestions": [], "ai_message": "No se pudieron cargar sugerencias", "source": "error"}
+
 # Include router in app
 app.include_router(api_router)
 
