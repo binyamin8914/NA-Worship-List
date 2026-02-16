@@ -171,9 +171,13 @@ export default function SetupScreen() {
         />
       </View>
 
-      <View style={styles.section}>
-        <View style={styles.toggleRowSpaceBetween}>
-          <Text style={styles.sectionTitle}>{Texts.setup.closingSong}</Text>
+      {/* Bloque: Canto Final */}
+      <View style={styles.compactSection}>
+        <View style={styles.blockRowSpaceBetween}>
+          <View style={styles.blockRow}>
+            <View style={[styles.blockIndicator, { backgroundColor: BlockColors.final }]} />
+            <Text style={styles.blockTitle}>{Texts.setup.closingSong}</Text>
+          </View>
           <TouchableOpacity
             style={[
               styles.switch,
