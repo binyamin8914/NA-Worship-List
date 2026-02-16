@@ -454,6 +454,88 @@ export default function SetlistScreen() {
     </TouchableOpacity>
   );
 
+  const renderAITab = () => (
+    <ScrollView contentContainerStyle={styles.tabContent}>
+      {/* AI Header */}
+      <View style={styles.aiHeader}>
+        <View style={styles.aiIconContainer}>
+          <Ionicons name="sparkles" size={32} color="#fff" />
+        </View>
+        <View style={styles.aiHeaderInfo}>
+          <Text style={styles.aiHeaderTitle}>Sugerencias con IA</Text>
+          <Text style={styles.aiHeaderSubtitle}>
+            Gemini analiza tu biblioteca y sugiere canciones ideales para este bloque
+          </Text>
+        </View>
+      </View>
+
+      {/* Refresh button */}
+      {!loadingAI && (
+        <TouchableOpacity
+          style={[styles.aiRefreshButton, { backgroundColor: currentBlock?.color || QuadrangularTheme.purple }]}
+          onPress={() => currentBlock && loadAISuggestions(currentBlock)}
+        >
+          <Ionicons name="refresh" size={18} color="#fff" />
+          <Text style={styles.aiRefreshButtonText}>Generar Nuevas Sugerencias</Text>
+        </TouchableOpacity>
+      )}
+
+      {loadingAI ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={QuadrangularTheme.purple} />
+          <Text style={styles.loadingText}>Gemini está analizando tu biblioteca...</Text>
+        </View>
+      ) : aiSuggestions.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Ionicons name="sparkles-outline" size={48} color={QuadrangularTheme.text.disabled} />
+          <Text style={styles.emptyText}>Sin sugerencias aún</Text>
+          <Text style={styles.emptySubtext}>
+            {aiMessage || 'Presiona "Generar Sugerencias" o importa más canciones a tu biblioteca'}
+          </Text>
+        </View>
+      ) : (
+        <>
+          {aiMessage && (
+            <View style={styles.aiMessageContainer}>
+              <Ionicons name="chatbubble-ellipses" size={16} color={QuadrangularTheme.purple} />
+              <Text style={styles.aiMessageText}>{aiMessage}</Text>
+            </View>
+          )}
+          
+          {aiSuggestions.map((song, index) => (
+            <TouchableOpacity
+              key={index}
+              style={styles.aiSongItem}
+              onPress={() => handleSelectSong(song)}
+            >
+              <View style={[styles.aiRankBadge, { backgroundColor: currentBlock?.color || QuadrangularTheme.purple }]}>
+                <Text style={styles.aiRankText}>#{index + 1}</Text>
+              </View>
+              <View style={styles.songItemInfo}>
+                <Text style={styles.songItemTitle} numberOfLines={1}>{song.metadata.title}</Text>
+                <Text style={styles.songItemArtist} numberOfLines={1}>
+                  {song.metadata.artist || 'Artista desconocido'}
+                </Text>
+                <View style={styles.aiSongMeta}>
+                  {song.metadata.bpm && (
+                    <Text style={styles.aiSongMetaText}>{song.metadata.bpm} BPM</Text>
+                  )}
+                  {song.metadata.key && (
+                    <Text style={styles.aiSongMetaText}>• {song.metadata.key}</Text>
+                  )}
+                  {song.metadata.theme && (
+                    <Text style={styles.aiSongMetaText}>• {song.metadata.theme}</Text>
+                  )}
+                </View>
+              </View>
+              <Ionicons name="add-circle" size={28} color={currentBlock?.color} />
+            </TouchableOpacity>
+          ))}
+        </>
+      )}
+    </ScrollView>
+  );
+
   const renderLibraryTab = () => (
     <ScrollView contentContainerStyle={styles.tabContent}>
       {loadingSuggestions ? (
