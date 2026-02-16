@@ -11,7 +11,77 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { QuadrangularTheme, Texts, BlockColors } from '../constants/theme';
-import Slider from '@react-native-community/slider';
+
+// Componente de Control Segmentado reutilizable
+interface SegmentedControlProps {
+  options: number[];
+  value: number;
+  onChange: (value: number) => void;
+  color: string;
+}
+
+const SegmentedControl: React.FC<SegmentedControlProps> = ({ options, value, onChange, color }) => (
+  <View style={segmentStyles.container}>
+    {options.map((option, index) => (
+      <TouchableOpacity
+        key={option}
+        style={[
+          segmentStyles.segment,
+          index === 0 && segmentStyles.segmentFirst,
+          index === options.length - 1 && segmentStyles.segmentLast,
+          value === option && { backgroundColor: color },
+        ]}
+        onPress={() => onChange(option)}
+        activeOpacity={0.7}
+      >
+        <Text
+          style={[
+            segmentStyles.segmentText,
+            value === option && segmentStyles.segmentTextActive,
+          ]}
+        >
+          {option}
+        </Text>
+      </TouchableOpacity>
+    ))}
+  </View>
+);
+
+const segmentStyles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    backgroundColor: QuadrangularTheme.dark.background.card,
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  segment: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRightWidth: 1,
+    borderRightColor: QuadrangularTheme.dark.background.secondary,
+  },
+  segmentFirst: {
+    borderTopLeftRadius: 8,
+    borderBottomLeftRadius: 8,
+  },
+  segmentLast: {
+    borderTopRightRadius: 8,
+    borderBottomRightRadius: 8,
+    borderRightWidth: 0,
+  },
+  segmentText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: QuadrangularTheme.dark.text.secondary,
+  },
+  segmentTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+});
 
 export default function SetupScreen() {
   const [fastSongs, setFastSongs] = useState(3);
