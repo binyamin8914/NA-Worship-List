@@ -23,30 +23,42 @@ export default function SignupScreen() {
   const router = useRouter();
 
   const handleSignup = async () => {
+    console.log('📝 Sign up button pressed');
+    console.log('Email:', email);
+    console.log('Password length:', password.length);
+    
     if (!email || !password || !confirmPassword) {
+      console.log('❌ Validation failed: Missing fields');
       Alert.alert('Error', 'Please fill in all fields');
       return;
     }
 
     if (password !== confirmPassword) {
+      console.log('❌ Validation failed: Passwords do not match');
       Alert.alert('Error', 'Passwords do not match');
       return;
     }
 
     if (password.length < 6) {
+      console.log('❌ Validation failed: Password too short');
       Alert.alert('Error', 'Password must be at least 6 characters');
       return;
     }
 
+    console.log('✅ Validation passed, attempting sign up...');
     setLoading(true);
+    
     try {
       await signUp(email, password);
+      console.log('✅ Sign up successful, navigating to library');
       Alert.alert('Success', 'Account created successfully!');
       router.replace('/(tabs)/library');
     } catch (error: any) {
-      Alert.alert('Signup Failed', error.message);
+      console.error('❌ Sign up failed:', error);
+      Alert.alert('Signup Failed', error.message || 'An unknown error occurred');
     } finally {
       setLoading(false);
+      console.log('🔄 Loading state reset');
     }
   };
 

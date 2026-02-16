@@ -34,17 +34,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (email: string, password: string) => {
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      console.log('🔐 Attempting to sign in with email:', email);
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      console.log('✅ Sign in successful:', userCredential.user.uid);
     } catch (error: any) {
-      throw new Error(error.message);
+      console.error('❌ Sign in error:', {
+        code: error.code,
+        message: error.message,
+      });
+      
+      // Provide user-friendly error messages
+      let errorMessage = error.message;
+      
+      if (error.code === 'auth/user-not-found') {
+        errorMessage = 'No account found with this email.';
+      } else if (error.code === 'auth/wrong-password') {
+        errorMessage = 'Incorrect password.';
+      } else if (error.code === 'auth/invalid-email') {
+        errorMessage = 'Invalid email address format.';
+      } else if (error.code === 'auth/user-disabled') {
+        errorMessage = 'This account has been disabled.';
+      } else if (error.code === 'auth/network-request-failed') {
+        errorMessage = 'Network error. Please check your internet connection.';
+      }
+      
+      throw new Error(errorMessage);
     }
   };
 
   const signUp = async (email: string, password: string) => {
     try {
-      await createUserWithEmailAndPassword(auth, email, password);
+      console.log('🔐 Attempting to create user with email:', email);
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      console.log('✅ User created successfully:', userCredential.user.uid);
     } catch (error: any) {
-      throw new Error(error.message);
+      console.error('❌ Sign up error:', {
+        code: error.code,
+        message: error.message,
+        fullError: error,
+      });
+      
+      // Provide user-friendly error messages
+      let errorMessage = error.message;
+      
+      if (error.code === 'auth/email-already-in-use') {
+        errorMessage = 'This email is already registered. Please sign in instead.';
+      } else if (error.code === 'auth/invalid-email') {
+        errorMessage = 'Invalid email address format.';
+      } else if (error.code === 'auth/weak-password') {
+        errorMessage = 'Password is too weak. Use at least 6 characters.';
+      } else if (error.code === 'auth/network-request-failed') {
+        errorMessage = 'Network error. Please check your internet connection.';
+      } else if (error.code === 'auth/operation-not-allowed') {
+        errorMessage = 'Email/password sign-up is not enabled. Please contact support.';
+      }
+      
+      throw new Error(errorMessage);
     }
   };
 

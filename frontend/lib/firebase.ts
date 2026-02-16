@@ -12,19 +12,38 @@ const firebaseConfig = {
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 };
 
+// Debug: Log Firebase config (without sensitive data)
+console.log('🔥 Firebase Config:', {
+  projectId: firebaseConfig.projectId,
+  authDomain: firebaseConfig.authDomain,
+  hasApiKey: !!firebaseConfig.apiKey,
+  hasAppId: !!firebaseConfig.appId,
+  platform: Platform.OS,
+});
+
+// Validate configuration
+if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
+  console.error('❌ Firebase configuration is missing required fields!');
+  console.error('Check your .env file for EXPO_PUBLIC_FIREBASE_* variables');
+}
+
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
+console.log('✅ Firebase app initialized');
 
 // Initialize Auth with AsyncStorage persistence for React Native
 let auth;
 if (Platform.OS === 'web') {
   auth = getAuth(app);
+  console.log('✅ Firebase Auth initialized for web');
 } else {
   auth = initializeAuth(app, {
     persistence: getReactNativePersistence(AsyncStorage),
   });
+  console.log('✅ Firebase Auth initialized for mobile with AsyncStorage');
 }
 
 const db = getFirestore(app);
+console.log('✅ Firestore initialized');
 
 export { app, auth, db };
