@@ -9,11 +9,13 @@ import {
   Alert,
   ActivityIndicator,
   RefreshControl,
+  Modal,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient, Song } from '../../lib/api';
+import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
 
 export default function LibraryScreen() {
   const [songs, setSongs] = useState<Song[]>([]);
@@ -21,6 +23,8 @@ export default function LibraryScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [importing, setImporting] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selectedSong, setSelectedSong] = useState<Song | null>(null);
   const { getIdToken } = useAuth();
   const router = useRouter();
 
@@ -51,7 +55,7 @@ export default function LibraryScreen() {
 
   const handleImportSong = async () => {
     if (!youtubeUrl) {
-      Alert.alert('Error', 'Please enter a YouTube URL');
+      Alert.alert('Error', 'Por favor ingresa una URL de YouTube');
       return;
     }
 
@@ -61,66 +65,138 @@ export default function LibraryScreen() {
       if (token) {
         apiClient.setToken(token);
         const response = await apiClient.importSong(youtubeUrl);
-        Alert.alert('Success', response.message);
+        Alert.alert('Éxito', response.message);
         setYoutubeUrl('');
         loadSongs();
       }
     } catch (error: any) {
-      Alert.alert('Import Failed', error.message);
+      Alert.alert('Error al Importar', error.message);
     } finally {
       setImporting(false);
     }
   };
 
+  const handleCreateFromSong = (song: Song) => {
+    setSelectedSong(song);
+    setShowCreateModal(true);
+  };
+
+  const handleConfirmCreate = () => {
+    if (!selectedSong) return;
+
+    // Determinar el tipo de bloque basado en el mood
+    let blockType = 'rapidas';
+    if (selectedSong.metadata.mood === 'Slow/Intimate') {
+      blockType = 'lentas';
+    }
+
+    // Navegar al setup con pre-selección
+    router.push({
+      pathname: '/setup',
+      params: {
+        preselectedSong: selectedSong.id,
+        preselectedBlock: blockType,
+        theme: selectedSong.metadata.theme || '',
+      },
+    });
+
+    setShowCreateModal(false);
+    setSelectedSong(null);
+  };
+
   const renderSongItem = ({ item }: { item: Song }) => (
-    <TouchableOpacity
-      style={styles.songCard}
-      onPress={() => router.push(`/song/${item.id}`)}
-    >
-      <View style={styles.songHeader}>
-        <Ionicons name="musical-note" size={24} color="#6366f1" />
-        <View style={styles.songInfo}>
-          <Text style={styles.songTitle} numberOfLines={1}>
-            {item.metadata.title}
-          </Text>
-          {item.metadata.artist && (
-            <Text style={styles.songArtist} numberOfLines={1}>
-              {item.metadata.artist}
+    <View style={styles.songCard}>
+      <TouchableOpacity
+        style={styles.songCardContent}
+        onPress={() => handleCreateFromSong(item)}
+      >
+        <View style={styles.songHeader}>
+          <Ionicons
+            name="musical-note"
+            size={24}
+            color={
+              item.metadata.mood === 'Fast/High-Energy'
+                ? BlockColors.rapidas
+                : BlockColors.lentas
+            }
+          />
+          <View style={styles.songInfo}>
+            <Text style={styles.songTitle} numberOfLines={1}>
+              {item.metadata.title}
             </Text>
+            {item.metadata.artist && (
+              <Text style={styles.songArtist} numberOfLines={1}>
+                {item.metadata.artist}
+              </Text>
+            )}
+          </View>
+        </View>
+
+        <View style={styles.songMetadata}>
+          {item.metadata.key && (
+            <View
+              style={[
+                styles.metadataTag,
+                {
+                  backgroundColor:
+                    item.metadata.mood === 'Fast/High-Energy'
+                      ? BlockColors.rapidas
+                      : BlockColors.lentas,
+                },
+              ]}
+            >
+              <Ionicons name="musical-note" size={12} color="#fff" />
+              <Text style={styles.metadataText}>{item.metadata.key}</Text>
+            </View>
+          )}
+          {item.metadata.bpm && (
+            <View style={styles.metadataTag}>
+              <Ionicons name="pulse" size={12} color={QuadrangularTheme.text.secondary} />
+              <Text style={styles.metadataText}>{item.metadata.bpm} BPM</Text>
+            </View>
+          )}
+          {item.metadata.mood && (
+            <View
+              style={[
+                styles.metadataTag,
+                {
+                  backgroundColor:
+                    item.metadata.mood === 'Fast/High-Energy'
+                      ? BlockColors.rapidas + '40'
+                      : BlockColors.lentas + '40',
+                },
+              ]}
+            >
+              <Text style={styles.metadataText}>
+                {item.metadata.mood === 'Fast/High-Energy' ? 'Rápida' : 'Lenta'}
+              </Text>
+            </View>
           )}
         </View>
-      </View>
 
-      <View style={styles.songMetadata}>
-        {item.metadata.bpm && (
-          <View style={styles.metadataTag}>
-            <Text style={styles.metadataText}>{item.metadata.bpm} BPM</Text>
-          </View>
+        {item.metadata.theme && (
+          <Text style={styles.songTheme} numberOfLines={2}>
+            {item.metadata.theme}
+          </Text>
         )}
-        {item.metadata.key && (
-          <View style={styles.metadataTag}>
-            <Text style={styles.metadataText}>Key: {item.metadata.key}</Text>
-          </View>
-        )}
-        {item.metadata.mood && (
-          <View style={[styles.metadataTag, styles.moodTag]}>
-            <Text style={styles.metadataText}>{item.metadata.mood}</Text>
-          </View>
-        )}
-      </View>
+      </TouchableOpacity>
 
-      {item.metadata.theme && (
-        <Text style={styles.songTheme} numberOfLines={2}>
-          {item.metadata.theme}
-        </Text>
-      )}
-    </TouchableOpacity>
+      <View style={styles.songActions}>
+        <TouchableOpacity
+          style={styles.createListButton}
+          onPress={() => handleCreateFromSong(item)}
+        >
+          <Ionicons name="list" size={20} color={QuadrangularTheme.purple} />
+          <Text style={styles.createListButtonText}>Crear Lista</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#6366f1" />
+        <ActivityIndicator size="large" color={QuadrangularTheme.purple} />
       </View>
     );
   }
@@ -132,8 +208,8 @@ export default function LibraryScreen() {
           <Ionicons name="logo-youtube" size={20} color="#ff0000" style={styles.inputIcon} />
           <TextInput
             style={styles.input}
-            placeholder="Paste YouTube URL"
-            placeholderTextColor="#666"
+            placeholder={Texts.library.urlPlaceholder}
+            placeholderTextColor={QuadrangularTheme.text.disabled}
             value={youtubeUrl}
             onChangeText={setYoutubeUrl}
             autoCapitalize="none"
@@ -154,11 +230,9 @@ export default function LibraryScreen() {
 
       {songs.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="musical-notes" size={64} color="#666" />
-          <Text style={styles.emptyText}>No songs yet</Text>
-          <Text style={styles.emptySubtext}>
-            Import your first song by pasting a YouTube URL above
-          </Text>
+          <Ionicons name="musical-notes" size={64} color={QuadrangularTheme.text.disabled} />
+          <Text style={styles.emptyText}>{Texts.library.empty}</Text>
+          <Text style={styles.emptySubtext}>{Texts.library.emptySubtitle}</Text>
         </View>
       ) : (
         <FlatList
@@ -170,11 +244,44 @@ export default function LibraryScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor="#6366f1"
+              tintColor={QuadrangularTheme.purple}
             />
           }
         />
       )}
+
+      {/* Modal de confirmación */}
+      <Modal
+        visible={showCreateModal}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setShowCreateModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Ionicons name="list" size={48} color={QuadrangularTheme.purple} />
+            <Text style={styles.modalTitle}>Crear Lista desde Canción</Text>
+            <Text style={styles.modalSubtitle}>
+              Se creará una nueva lista de adoración comenzando con:
+            </Text>
+            <Text style={styles.modalSongTitle}>{selectedSong?.metadata.title}</Text>
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonCancel]}
+                onPress={() => setShowCreateModal(false)}
+              >
+                <Text style={styles.modalButtonTextCancel}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonConfirm]}
+                onPress={handleConfirmCreate}
+              >
+                <Text style={styles.modalButtonText}>Crear Lista</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -182,11 +289,11 @@ export default function LibraryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0c0c0c',
+    backgroundColor: QuadrangularTheme.background.primary,
   },
   centerContainer: {
     flex: 1,
-    backgroundColor: '#0c0c0c',
+    backgroundColor: QuadrangularTheme.background.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -194,18 +301,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     padding: 16,
     gap: 12,
-    backgroundColor: '#1a1a1a',
+    backgroundColor: QuadrangularTheme.background.secondary,
     borderBottomWidth: 1,
-    borderBottomColor: '#2a2a2a',
+    borderBottomColor: QuadrangularTheme.background.card,
   },
   inputContainer: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0c0c0c',
+    backgroundColor: QuadrangularTheme.background.primary,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#2a2a2a',
+    borderColor: QuadrangularTheme.background.card,
     paddingHorizontal: 12,
   },
   inputIcon: {
@@ -214,13 +321,13 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     height: 48,
-    color: '#fff',
+    color: QuadrangularTheme.text.primary,
     fontSize: 14,
   },
   importButton: {
     width: 48,
     height: 48,
-    backgroundColor: '#6366f1',
+    backgroundColor: QuadrangularTheme.purple,
     borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
@@ -233,11 +340,14 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   songCard: {
-    backgroundColor: '#1a1a1a',
+    backgroundColor: QuadrangularTheme.background.secondary,
     borderRadius: 12,
-    padding: 16,
     borderWidth: 1,
-    borderColor: '#2a2a2a',
+    borderColor: QuadrangularTheme.background.card,
+    overflow: 'hidden',
+  },
+  songCardContent: {
+    padding: 16,
   },
   songHeader: {
     flexDirection: 'row',
@@ -251,12 +361,12 @@ const styles = StyleSheet.create({
   songTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#fff',
+    color: QuadrangularTheme.text.primary,
     marginBottom: 4,
   },
   songArtist: {
     fontSize: 14,
-    color: '#888',
+    color: QuadrangularTheme.text.secondary,
   },
   songMetadata: {
     flexDirection: 'row',
@@ -265,22 +375,41 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   metadataTag: {
-    backgroundColor: '#2a2a2a',
-    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.background.card,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 6,
-  },
-  moodTag: {
-    backgroundColor: '#6366f1',
+    gap: 4,
   },
   metadataText: {
     fontSize: 12,
     color: '#fff',
+    fontWeight: '600',
   },
   songTheme: {
     fontSize: 14,
-    color: '#888',
+    color: QuadrangularTheme.text.secondary,
     fontStyle: 'italic',
+  },
+  songActions: {
+    borderTopWidth: 1,
+    borderTopColor: QuadrangularTheme.background.card,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  createListButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 8,
+  },
+  createListButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: QuadrangularTheme.purple,
   },
   emptyContainer: {
     flex: 1,
@@ -291,13 +420,76 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#fff',
+    color: QuadrangularTheme.text.primary,
     marginTop: 16,
   },
   emptySubtext: {
     fontSize: 14,
-    color: '#666',
+    color: QuadrangularTheme.text.secondary,
     textAlign: 'center',
     marginTop: 8,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalContent: {
+    backgroundColor: QuadrangularTheme.background.secondary,
+    borderRadius: 16,
+    padding: 24,
+    width: '100%',
+    maxWidth: 400,
+    alignItems: 'center',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: QuadrangularTheme.text.primary,
+    marginTop: 16,
+    textAlign: 'center',
+  },
+  modalSubtitle: {
+    fontSize: 14,
+    color: QuadrangularTheme.text.secondary,
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  modalSongTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: QuadrangularTheme.purple,
+    marginTop: 12,
+    textAlign: 'center',
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 24,
+    width: '100%',
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  modalButtonCancel: {
+    backgroundColor: QuadrangularTheme.background.card,
+  },
+  modalButtonConfirm: {
+    backgroundColor: QuadrangularTheme.purple,
+  },
+  modalButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  modalButtonTextCancel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.secondary,
   },
 });

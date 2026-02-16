@@ -10,6 +10,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
+import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
 
 export default function ProfileScreen() {
   const { user, signOut } = useAuth();
@@ -17,12 +18,12 @@ export default function ProfileScreen() {
 
   const handleSignOut = async () => {
     Alert.alert(
-      'Sign Out',
-      'Are you sure you want to sign out?',
+      'Cerrar Sesión',
+      '¿Estás seguro que deseas cerrar sesión?',
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: 'Cancelar', style: 'cancel' },
         {
-          text: 'Sign Out',
+          text: 'Cerrar Sesión',
           style: 'destructive',
           onPress: async () => {
             await signOut();
@@ -43,55 +44,95 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>About</Text>
+        <Text style={styles.sectionTitle}>Acerca de</Text>
         <View style={styles.infoCard}>
           <Text style={styles.infoText}>
-            Worship Architect helps you create dynamic setlists using AI-powered
-            semantic search and music theory analysis.
+            Worship Architect te ayuda a crear listas de adoración dinámicas usando
+            búsqueda semántica con IA y análisis de teoría musical.
           </Text>
         </View>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Features</Text>
+        <Text style={styles.sectionTitle}>Características</Text>
+        
         <View style={styles.featureCard}>
-          <Ionicons name="musical-notes" size={24} color="#6366f1" />
+          <View style={[styles.featureIcon, { backgroundColor: BlockColors.rapidas }]}>
+            <Ionicons name="flash" size={24} color="#fff" />
+          </View>
           <View style={styles.featureInfo}>
-            <Text style={styles.featureTitle}>YouTube Import</Text>
+            <Text style={styles.featureTitle}>Bloques Dinámicos</Text>
             <Text style={styles.featureText}>
-              Import songs directly from YouTube with AI analysis
+              Organiza tu culto con bloques Rápidas, Lentas, Ofrenda y Final
             </Text>
           </View>
         </View>
 
         <View style={styles.featureCard}>
-          <Ionicons name="search" size={24} color="#6366f1" />
+          <View style={[styles.featureIcon, { backgroundColor: BlockColors.ofrenda }]}>
+            <Ionicons name="bulb" size={24} color="#fff" />
+          </View>
           <View style={styles.featureInfo}>
-            <Text style={styles.featureTitle}>Semantic Search</Text>
+            <Text style={styles.featureTitle}>Sugerencias Inteligentes</Text>
             <Text style={styles.featureText}>
-              Find songs by theological themes and context
+              IA sugiere canciones basadas en BPM y tema teológico
             </Text>
           </View>
         </View>
 
         <View style={styles.featureCard}>
-          <Ionicons name="analytics" size={24} color="#6366f1" />
+          <View style={[styles.featureIcon, { backgroundColor: BlockColors.lentas }]}>
+            <Ionicons name="search" size={24} color="#fff" />
+          </View>
           <View style={styles.featureInfo}>
-            <Text style={styles.featureTitle}>Smart Analysis</Text>
+            <Text style={styles.featureTitle}>Búsqueda Semántica</Text>
             <Text style={styles.featureText}>
-              AI-powered BPM, key, and mood detection
+              Encuentra canciones por contexto teológico, no solo palabras
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.featureCard}>
+          <View style={[styles.featureIcon, { backgroundColor: BlockColors.final }]}>
+            <Ionicons name="musical-notes" size={24} color="#fff" />
+          </View>
+          <View style={styles.featureInfo}>
+            <Text style={styles.featureTitle}>Importación YouTube</Text>
+            <Text style={styles.featureText}>
+              Agrega canciones directamente desde YouTube con análisis IA
             </Text>
           </View>
         </View>
       </View>
 
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Simbología Cuadrangular</Text>
+        <View style={styles.symbolCard}>
+          <View style={[styles.symbolIcon, { backgroundColor: BlockColors.rapidas }]} />
+          <Text style={styles.symbolText}>Rojo - Jesucristo Salvador (Rápidas)</Text>
+        </View>
+        <View style={styles.symbolCard}>
+          <View style={[styles.symbolIcon, { backgroundColor: BlockColors.ofrenda }]} />
+          <Text style={styles.symbolText}>Amarillo - Jesucristo Sanador (Ofrenda)</Text>
+        </View>
+        <View style={styles.symbolCard}>
+          <View style={[styles.symbolIcon, { backgroundColor: BlockColors.lentas }]} />
+          <Text style={styles.symbolText}>Azul - Jesucristo Bautizador (Lentas)</Text>
+        </View>
+        <View style={styles.symbolCard}>
+          <View style={[styles.symbolIcon, { backgroundColor: BlockColors.final }]} />
+          <Text style={styles.symbolText}>Morado - Jesucristo Rey (Final)</Text>
+        </View>
+      </View>
+
       <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
-        <Ionicons name="log-out-outline" size={20} color="#ff4444" />
-        <Text style={styles.signOutText}>Sign Out</Text>
+        <Ionicons name="log-out-outline" size={20} color={QuadrangularTheme.error} />
+        <Text style={styles.signOutText}>Cerrar Sesión</Text>
       </TouchableOpacity>
 
       <View style={styles.footer}>
-        <Text style={styles.footerText}>Version 1.0.0</Text>
+        <Text style={styles.footerText}>Versión 2.0.0</Text>
+        <Text style={styles.footerText}>Tema Cuadrangular</Text>
       </View>
     </ScrollView>
   );
@@ -100,27 +141,27 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0c0c0c',
+    backgroundColor: QuadrangularTheme.background.primary,
   },
   header: {
     alignItems: 'center',
     padding: 32,
-    backgroundColor: '#1a1a1a',
+    backgroundColor: QuadrangularTheme.background.secondary,
     borderBottomWidth: 1,
-    borderBottomColor: '#2a2a2a',
+    borderBottomColor: QuadrangularTheme.background.card,
   },
   avatarContainer: {
     width: 96,
     height: 96,
     borderRadius: 48,
-    backgroundColor: '#6366f1',
+    backgroundColor: QuadrangularTheme.purple,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
   },
   email: {
     fontSize: 16,
-    color: '#fff',
+    color: QuadrangularTheme.text.primary,
     fontWeight: '500',
   },
   section: {
@@ -129,30 +170,37 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#fff',
+    color: QuadrangularTheme.text.primary,
     marginBottom: 12,
   },
   infoCard: {
-    backgroundColor: '#1a1a1a',
+    backgroundColor: QuadrangularTheme.background.secondary,
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#2a2a2a',
+    borderColor: QuadrangularTheme.background.card,
   },
   infoText: {
     fontSize: 14,
-    color: '#888',
+    color: QuadrangularTheme.text.secondary,
     lineHeight: 20,
   },
   featureCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1a1a1a',
+    backgroundColor: QuadrangularTheme.background.secondary,
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#2a2a2a',
+    borderColor: QuadrangularTheme.background.card,
     marginBottom: 12,
+  },
+  featureIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   featureInfo: {
     flex: 1,
@@ -161,37 +209,56 @@ const styles = StyleSheet.create({
   featureTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#fff',
+    color: QuadrangularTheme.text.primary,
     marginBottom: 4,
   },
   featureText: {
     fontSize: 14,
-    color: '#888',
+    color: QuadrangularTheme.text.secondary,
+  },
+  symbolCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.background.secondary,
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 8,
+  },
+  symbolIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    marginRight: 12,
+  },
+  symbolText: {
+    fontSize: 14,
+    color: QuadrangularTheme.text.primary,
   },
   signOutButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1a1a1a',
+    backgroundColor: QuadrangularTheme.background.secondary,
     marginHorizontal: 16,
     marginVertical: 24,
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#ff4444',
+    borderColor: QuadrangularTheme.error,
     gap: 8,
   },
   signOutText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#ff4444',
+    color: QuadrangularTheme.error,
   },
   footer: {
     alignItems: 'center',
     paddingBottom: 32,
+    gap: 4,
   },
   footerText: {
     fontSize: 12,
-    color: '#666',
+    color: QuadrangularTheme.text.disabled,
   },
 });
