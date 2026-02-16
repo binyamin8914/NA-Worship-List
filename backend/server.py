@@ -739,6 +739,53 @@ async def get_user_setlists(user: Dict[str, Any] = Depends(verify_firebase_token
         logger.error(traceback.format_exc())
         raise HTTPException(status_code=500, detail=str(e))
 
+@api_router.get("/setlists/{setlist_id}")
+async def get_setlist_detail(
+    setlist_id: str,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """Get a specific setlist with full song details"""
+    try:
+        setlist_ref = db.collection('setlists').document(setlist_id)
+        setlist = setlist_ref.get()
+        
+        if not setlist.exists:
+            raise HTTPException(status_code=404, detail="Lista no encontrada")
+        
+        setlist_data = setlist.to_dict()
+        if setlist_data.get('user_id') != user['uid']:
+            raise HTTPException(status_code=403, detail="No autorizado")
+        
+        # Convert timestamps
+        if setlist_data.get('created_at'):
+            try:
+                if hasattr(setlist_data['created_at'], 'isoformat'):
+                    setlist_data['created_at'] = setlist_data['created_at'].isoformat()
+            except:
+                pass
+        
+        # Get full song details for each block
+        blocks_with_songs = []
+        for block in setlist_data.get('blocks', []):
+            block_songs = []
+            for song_id in block.get('songs', []):
+                song_doc = db.collection('songs').document(song_id).get()
+                if song_doc.exists:
+                    block_songs.append(song_doc.to_dict())
+            blocks_with_songs.append({
+                'type': block.get('type'),
+                'songs': block_songs
+            })
+        
+        setlist_data['blocks_with_songs'] = blocks_with_songs
+        
+        return {"setlist": setlist_data}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to get setlist detail: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 @api_router.delete("/setlists/{setlist_id}")
 async def delete_setlist(
     setlist_id: str,
