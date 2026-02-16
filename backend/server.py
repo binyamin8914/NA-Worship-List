@@ -20,6 +20,11 @@ from youtube_transcript_api import YouTubeTranscriptApi
 import yt_dlp
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
+from datetime import datetime, timedelta
+import secrets
+
+# Import services
+from spotify_service import SpotifyService
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
