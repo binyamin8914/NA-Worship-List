@@ -50,7 +50,7 @@ interface SpotifyTrack {
   external_urls: { spotify: string };
 }
 
-type SuggestionTab = 'ia' | 'spotify' | 'biblioteca';
+type SuggestionTab = 'ia' | 'spotify' | 'biblioteca' | 'busqueda';
 
 // Spotify track interface
 interface SpotifyTrack {
@@ -93,6 +93,11 @@ export default function SetlistScreen() {
   const [aiSuggestions, setAiSuggestions] = useState<Song[]>([]);
   const [aiMessage, setAiMessage] = useState('');
   const [loadingAI, setLoadingAI] = useState(false);
+  
+  // Semantic Search state
+  const [themeSearchQuery, setThemeSearchQuery] = useState('');
+  const [themeSearchResults, setThemeSearchResults] = useState<Song[]>([]);
+  const [loadingThemeSearch, setLoadingThemeSearch] = useState(false);
   
   // Save modal state
   const [showSaveModal, setShowSaveModal] = useState(false);
@@ -235,6 +240,28 @@ export default function SetlistScreen() {
       setLibrarySongs([]);
     } finally {
       setLoadingSuggestions(false);
+    }
+  };
+
+  // Semantic Search function
+  const handleThemeSearch = async () => {
+    if (!themeSearchQuery.trim()) return;
+    
+    setLoadingThemeSearch(true);
+    setThemeSearchResults([]);
+    
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const response = await apiClient.searchByTheme(themeSearchQuery);
+        setThemeSearchResults(response.songs || []);
+      }
+    } catch (error: any) {
+      console.error('Theme search error:', error);
+      Alert.alert('Error', 'No se pudo realizar la búsqueda temática');
+    } finally {
+      setLoadingThemeSearch(false);
     }
   };
 
@@ -1038,6 +1065,165 @@ export default function SetlistScreen() {
     </View>
   );
 
+  const renderThemeSearchTab = () => (
+    <ScrollView contentContainerStyle={styles.tabContent}>
+      {/* Search Header */}
+      <View style={styles.searchHeader}>
+        <Text style={styles.searchHeaderTitle}>Búsqueda Temática</Text>
+        <Text style={styles.searchHeaderSubtitle}>
+          Busca canciones por tema teológico o contexto litúrgico
+        </Text>
+      </View>
+
+      {/* Search Input */}
+      <View style={styles.themeSearchContainer}>
+        <View style={styles.themeSearchInputContainer}>
+          <Ionicons 
+            name="search" 
+            size={20} 
+            color={QuadrangularTheme.text.disabled} 
+            style={styles.searchIcon}
+          />
+          <TextInput
+            style={styles.themeSearchInput}
+            placeholder='Ej: "La gracia de Dios", "Adoración al Padre"'
+            placeholderTextColor={QuadrangularTheme.text.disabled}
+            value={themeSearchQuery}
+            onChangeText={setThemeSearchQuery}
+            onSubmitEditing={handleThemeSearch}
+          />
+        </View>
+        <TouchableOpacity
+          style={[styles.themeSearchButton, loadingThemeSearch && styles.buttonDisabled]}
+          onPress={handleThemeSearch}
+          disabled={loadingThemeSearch || !themeSearchQuery.trim()}
+        >
+          {loadingThemeSearch ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <Ionicons name="search" size={20} color="#fff" />
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {/* Example themes */}
+      <View style={styles.examplesContainer}>
+        <Text style={styles.examplesTitle}>Ejemplos de temas:</Text>
+        <View style={styles.exampleTags}>
+          {[
+            'Gracia y redención',
+            'Santidad de Dios',
+            'Adoración al Padre',
+            'Unidad de la Iglesia',
+            'Espíritu Santo',
+            'Reconciliación',
+          ].map((theme) => (
+            <TouchableOpacity
+              key={theme}
+              style={styles.exampleTag}
+              onPress={() => {
+                setThemeSearchQuery(theme);
+                handleThemeSearch();
+              }}
+            >
+              <Text style={styles.exampleText}>{theme}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+
+      {/* Loading State */}
+      {loadingThemeSearch && (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={QuadrangularTheme.purple} />
+          <Text style={styles.loadingText}>Buscando canciones...</Text>
+        </View>
+      )}
+
+      {/* Results */}
+      {!loadingThemeSearch && themeSearchResults.length > 0 && (
+        <>
+          <Text style={styles.resultsCount}>
+            {themeSearchResults.length} {themeSearchResults.length === 1 ? 'canción encontrada' : 'canciones encontradas'}
+          </Text>
+          {themeSearchResults.map((song) => {
+            const isAlreadyInSetlist = blocks.some(b => 
+              b.songs.some(s => s.id === song.id)
+            );
+            
+            return (
+              <View key={song.id} style={styles.songCard}>
+                <View style={styles.songHeader}>
+                  <Ionicons name="musical-note" size={24} color={QuadrangularTheme.purple} />
+                  <View style={styles.songInfo}>
+                    <Text style={styles.songTitle} numberOfLines={1}>
+                      {song.metadata.title}
+                    </Text>
+                    {song.metadata.artist && (
+                      <Text style={styles.songArtist} numberOfLines={1}>
+                        {song.metadata.artist}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+
+                <View style={styles.songMetadata}>
+                  {song.metadata.bpm && (
+                    <View style={styles.metadataTag}>
+                      <Text style={styles.metadataText}>{song.metadata.bpm} BPM</Text>
+                    </View>
+                  )}
+                  {song.metadata.key && (
+                    <View style={styles.metadataTag}>
+                      <Text style={styles.metadataText}>Tono: {song.metadata.key}</Text>
+                    </View>
+                  )}
+                  {song.metadata.mood && (
+                    <View style={[styles.metadataTag, styles.moodTag]}>
+                      <Text style={styles.metadataText}>{song.metadata.mood}</Text>
+                    </View>
+                  )}
+                </View>
+
+                {song.metadata.theme && (
+                  <Text style={styles.songTheme} numberOfLines={2}>
+                    {song.metadata.theme}
+                  </Text>
+                )}
+
+                <TouchableOpacity
+                  style={[styles.addButton, isAlreadyInSetlist && styles.addButtonDisabled]}
+                  onPress={() => handleAddSongToBlock(song)}
+                  disabled={isAlreadyInSetlist}
+                >
+                  <Ionicons 
+                    name={isAlreadyInSetlist ? "checkmark-circle" : "add-circle"} 
+                    size={20} 
+                    color="#fff" 
+                  />
+                  <Text style={styles.addButtonText}>
+                    {isAlreadyInSetlist ? 'Ya agregada' : 'Agregar'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+        </>
+      )}
+
+      {/* Empty State */}
+      {!loadingThemeSearch && themeSearchResults.length === 0 && themeSearchQuery && (
+        <View style={styles.emptyContainer}>
+          <Ionicons name="search-outline" size={64} color={QuadrangularTheme.text.disabled} />
+          <Text style={styles.emptyText}>No se encontraron canciones</Text>
+          <Text style={styles.emptySubtext}>
+            Intenta con otro tema o importa más canciones a tu biblioteca
+          </Text>
+        </View>
+      )}
+    </ScrollView>
+  );
+
   const renderSuggestionsModal = () => (
     <Modal
       visible={showSuggestions}
@@ -1085,6 +1271,15 @@ export default function SetlistScreen() {
               <Text style={[styles.tabBtnText, activeTab === 'spotify' && styles.tabBtnTextActive]}>Spotify</Text>
             </TouchableOpacity>
           )}
+          
+          {/* Búsqueda Tab - Always shown */}
+          <TouchableOpacity
+            style={[styles.tabBtn, activeTab === 'busqueda' && styles.tabBtnActive]}
+            onPress={() => setActiveTab('busqueda')}
+          >
+            <Ionicons name="search" size={16} color={activeTab === 'busqueda' ? '#fff' : QuadrangularTheme.text.secondary} />
+            <Text style={[styles.tabBtnText, activeTab === 'busqueda' && styles.tabBtnTextActive]}>Buscar Tema</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Tab Content - Takes remaining space */}
@@ -1092,6 +1287,7 @@ export default function SetlistScreen() {
           {activeTab === 'ia' && renderAITab()}
           {activeTab === 'biblioteca' && renderLibraryTab()}
           {activeTab === 'spotify' && renderSpotifyTab()}
+          {activeTab === 'busqueda' && renderThemeSearchTab()}
         </View>
       </View>
     </Modal>
@@ -1994,5 +2190,101 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#fff',
     fontWeight: '600',
+  },
+  // Theme Search Tab Styles
+  searchHeader: {
+    marginBottom: 16,
+  },
+  searchHeaderTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: QuadrangularTheme.text.primary,
+    marginBottom: 4,
+  },
+  searchHeaderSubtitle: {
+    fontSize: 14,
+    color: QuadrangularTheme.text.secondary,
+  },
+  themeSearchContainer: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+  },
+  themeSearchInputContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.background.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.background.card,
+    paddingHorizontal: 12,
+  },
+  searchIcon: {
+    marginRight: 8,
+  },
+  themeSearchInput: {
+    flex: 1,
+    height: 48,
+    color: QuadrangularTheme.text.primary,
+    fontSize: 14,
+  },
+  themeSearchButton: {
+    width: 48,
+    height: 48,
+    backgroundColor: QuadrangularTheme.purple,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  examplesContainer: {
+    marginBottom: 20,
+  },
+  examplesTitle: {
+    fontSize: 12,
+    color: QuadrangularTheme.text.secondary,
+    marginBottom: 8,
+  },
+  exampleTags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  exampleTag: {
+    backgroundColor: QuadrangularTheme.background.card,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  exampleText: {
+    fontSize: 12,
+    color: QuadrangularTheme.text.secondary,
+  },
+  resultsCount: {
+    fontSize: 14,
+    color: QuadrangularTheme.text.secondary,
+    marginBottom: 12,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+    paddingHorizontal: 32,
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
+    marginTop: 16,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: QuadrangularTheme.text.secondary,
+    textAlign: 'center',
+    marginTop: 8,
   },
 });
