@@ -966,6 +966,56 @@ export default function SetlistScreen() {
     </Modal>
   );
 
+  const renderKeySelector = () => (
+    <Modal
+      visible={showKeySelector}
+      animationType="fade"
+      transparent
+      onRequestClose={() => setShowKeySelector(false)}
+    >
+      <View style={styles.keySelectorOverlay}>
+        <View style={styles.keySelectorContent}>
+          <Text style={styles.keySelectorTitle}>
+            {keySelectionTarget?.type === 'block' ? 'Tonalidad del Bloque' : 'Tonalidad de la Canción'}
+          </Text>
+          
+          <View style={styles.keySelectorGrid}>
+            {MUSICAL_KEYS.map((key, index) => (
+              <TouchableOpacity
+                key={key}
+                style={styles.keyOption}
+                onPress={() => handleKeySelect(key)}
+              >
+                <Text style={styles.keyOptionText}>{KEY_DISPLAY[index]}</Text>
+                <Text style={styles.keyOptionSubtext}>{key}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          
+          <View style={styles.keySelectorActions}>
+            <TouchableOpacity
+              style={styles.keySelectorCancel}
+              onPress={() => {
+                setShowKeySelector(false);
+                setKeySelectionTarget(null);
+              }}
+            >
+              <Text style={styles.keySelectorCancelText}>Cancelar</Text>
+            </TouchableOpacity>
+            {keySelectionTarget?.type === 'song' && (
+              <TouchableOpacity
+                style={styles.keySelectorReset}
+                onPress={() => handleKeySelect(null)}
+              >
+                <Text style={styles.keySelectorResetText}>Usar del Bloque</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+
   if (loading) {
     return (
       <View style={styles.centerContainer}>
