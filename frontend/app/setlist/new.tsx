@@ -50,7 +50,18 @@ interface SpotifyTrack {
   external_urls: { spotify: string };
 }
 
-type SuggestionTab = 'ia' | 'youtube' | 'spotify' | 'biblioteca';
+type SuggestionTab = 'ia' | 'spotify' | 'biblioteca';
+
+// Spotify track interface
+interface SpotifyTrack {
+  id: string;
+  name: string;
+  artists: { name: string }[];
+  album: { name: string; images: { url: string }[] };
+  preview_url: string | null;
+  external_urls: { spotify: string };
+  duration_ms?: number;
+}
 
 export default function SetlistScreen() {
   const params = useLocalSearchParams();
@@ -65,12 +76,18 @@ export default function SetlistScreen() {
   // Suggestions state
   const [activeTab, setActiveTab] = useState<SuggestionTab>('ia');
   const [librarySongs, setLibrarySongs] = useState<Song[]>([]);
-  const [youtubeResults, setYoutubeResults] = useState<YouTubeVideo[]>([]);
   const [spotifyConnected, setSpotifyConnected] = useState(false);
   const [spotifyPlaylists, setSpotifyPlaylists] = useState<any[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [importing, setImporting] = useState(false);
+  
+  // Spotify playlist view state
+  const [selectedPlaylist, setSelectedPlaylist] = useState<any | null>(null);
+  const [playlistTracks, setPlaylistTracks] = useState<SpotifyTrack[]>([]);
+  const [loadingPlaylistTracks, setLoadingPlaylistTracks] = useState(false);
+  const [spotifySearchResults, setSpotifySearchResults] = useState<SpotifyTrack[]>([]);
+  const [loadingSpotifySearch, setLoadingSpotifySearch] = useState(false);
   
   // AI Suggestions state
   const [aiSuggestions, setAiSuggestions] = useState<Song[]>([]);
