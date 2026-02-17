@@ -334,7 +334,7 @@ async def import_song_from_youtube(
         return {
             "success": True,
             "song": song_dict,
-            "message": "Song imported successfully. You can now edit the metadata if needed."
+            "message": "Canción importada exitosamente. Puedes editar los metadatos si es necesario."
         }
         
     except Exception as e:
@@ -411,7 +411,7 @@ async def update_song(
         
         song_ref.update(update_data)
         
-        return {"success": True, "message": "Song updated successfully"}
+        return {"success": True, "message": "Canción actualizada exitosamente"}
     except HTTPException:
         raise
     except Exception as e:
@@ -437,7 +437,7 @@ async def delete_song(
         
         song_ref.delete()
         
-        return {"success": True, "message": "Song deleted successfully"}
+        return {"success": True, "message": "Canción eliminada exitosamente"}
     except HTTPException:
         raise
     except Exception as e:
