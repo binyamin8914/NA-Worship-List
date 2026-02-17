@@ -33,6 +33,7 @@ Una aplicación móvil para líderes de alabanza que ayuda a crear listas de can
 
 ### 🏗️ Arquitectura y diagramas
 - **[ARQUITECTURA.md](ARQUITECTURA.md)** - Diagramas visuales del sistema y flujos de trabajo
+- **[ESTRUCTURA_TABS.md](ESTRUCTURA_TABS.md)** - Explicación completa de la navegación y pestañas de la app
 
 ### 📋 Documentación de cambios recientes
 - **[LEEME_PRIMERO.md](LEEME_PRIMERO.md)** - Resumen de cambios recientes

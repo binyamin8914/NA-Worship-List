@@ -95,6 +95,20 @@ Si es tu **primera vez** con este proyecto, sigue este orden:
 
 ---
 
+### 📱 [ESTRUCTURA_TABS.md](ESTRUCTURA_TABS.md) **🆕 NUEVO**
+**Para quién**: Usuarios que quieren entender la navegación de la app  
+**Qué contiene**:
+- ✅ Explicación de las 3 pestañas principales (Planificador, Biblioteca, Perfil)
+- ✅ Explicación de las 4 pestañas del modal de creación (IA, Biblioteca, Spotify, Buscar Tema)
+- ✅ Por qué la búsqueda temática está integrada y no como pestaña principal
+- ✅ Casos de uso y flujos de trabajo
+- ✅ Filosofía de diseño de la app
+
+**Tiempo de lectura**: 10-15 minutos  
+**Formato**: Explicación detallada con ejemplos
+
+---
+
 ## 📖 Documentación Existente (del proyecto)
 
 ### 📝 [LEEME_PRIMERO.md](LEEME_PRIMERO.md)
@@ -201,6 +215,7 @@ Si es tu **primera vez** con este proyecto, sigue este orden:
 | **GUIA_DE_PRUEBAS.md** | 🇪🇸 Español | 452 líneas | Todos | Referencia completa |
 | **REFERENCIA_RAPIDA.md** | 🇪🇸 Español | 172 líneas | Desarrolladores | Comandos rápidos |
 | **ARQUITECTURA.md** | 🇪🇸 Español | 272 líneas | Técnicos | Entender sistema |
+| **ESTRUCTURA_TABS.md** | 🇪🇸 Español | 300+ líneas | Usuarios | Navegación de la app |
 | **LEEME_PRIMERO.md** | 🇪🇸 Español | 211 líneas | Todos | Resumen cambios |
 | **CAMBIOS_REALIZADOS.md** | 🇪🇸 Español | 237 líneas | Desarrolladores | Detalles técnicos |
 | **CAMBIOS_VISUALES.md** | 🇪🇸 Español | 230 líneas | Diseñadores | UI/UX |

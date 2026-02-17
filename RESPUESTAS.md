@@ -30,10 +30,13 @@
 4. ¡La app se carga automáticamente!
 
 ### 4. ¿Qué cambios se hicieron?
-- Nueva interfaz con 3 pestañas para agregar canciones
+- Nueva interfaz con 3 pestañas para agregar canciones a la biblioteca
 - Integración completa con Spotify
 - Búsqueda en YouTube Music
 - Todo en español
+- **NUEVO (17 Feb 2026)**: Búsqueda temática integrada al crear listas
+
+**📱 Estructura de pestañas**: Ver **[ESTRUCTURA_TABS.md](ESTRUCTURA_TABS.md)** para entender la navegación completa
 
 **Lee el archivo completo para más detalles** 👇
 
