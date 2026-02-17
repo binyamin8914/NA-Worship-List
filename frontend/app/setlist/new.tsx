@@ -1812,6 +1812,87 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: QuadrangularTheme.text.disabled,
   },
+  // AI Feedback Banner
+  aiFeedbackBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.yellow + '20',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 12,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.yellow + '40',
+  },
+  aiFeedbackText: {
+    flex: 1,
+    fontSize: 12,
+    color: QuadrangularTheme.text.secondary,
+    fontStyle: 'italic',
+  },
+  // Spotify Section Styles
+  spotifySection: {
+    marginBottom: 16,
+  },
+  spotifySectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  spotifySectionTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1DB954',
+  },
+  playlistItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.background.secondary,
+    padding: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.background.card,
+    marginBottom: 8,
+    gap: 12,
+  },
+  playlistIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    backgroundColor: '#1DB954',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  playlistBackButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 8,
+  },
+  playlistBackText: {
+    fontSize: 14,
+    color: QuadrangularTheme.text.secondary,
+  },
+  playlistDetailTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: QuadrangularTheme.text.primary,
+    marginBottom: 16,
+  },
+  trackNumber: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#1DB954',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  trackNumberText: {
+    color: '#fff',
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
   // Block header left
   blockHeaderLeft: {
     flex: 1,
