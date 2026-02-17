@@ -764,16 +764,31 @@ async def get_setlist_detail(
             except:
                 pass
         
-        # Get full song details for each block
+        # Get full song details for each block, preserving customKey and blockKey
         blocks_with_songs = []
         for block in setlist_data.get('blocks', []):
             block_songs = []
-            for song_id in block.get('songs', []):
-                song_doc = db.collection('songs').document(song_id).get()
-                if song_doc.exists:
-                    block_songs.append(song_doc.to_dict())
+            songs_data = block.get('songs', [])
+            
+            for song_entry in songs_data:
+                # Handle both old format (string ID) and new format (object with id and customKey)
+                if isinstance(song_entry, str):
+                    song_id = song_entry
+                    custom_key = None
+                else:
+                    song_id = song_entry.get('id')
+                    custom_key = song_entry.get('customKey')
+                
+                if song_id:
+                    song_doc = db.collection('songs').document(song_id).get()
+                    if song_doc.exists:
+                        song_data = song_doc.to_dict()
+                        song_data['customKey'] = custom_key  # Add customKey from setlist
+                        block_songs.append(song_data)
+            
             blocks_with_songs.append({
                 'type': block.get('type'),
+                'blockKey': block.get('blockKey'),  # Include block-level key
                 'songs': block_songs
             })
         
