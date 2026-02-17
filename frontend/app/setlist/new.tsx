@@ -1064,6 +1064,7 @@ export default function SetlistScreen() {
 
       {renderSuggestionsModal()}
       {renderSaveModal()}
+      {renderKeySelector()}
     </View>
   );
 }
