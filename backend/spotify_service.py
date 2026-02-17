@@ -4,12 +4,19 @@ import requests
 from typing import Dict, List, Optional
 from urllib.parse import urlencode
 import logging
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 logger = logging.getLogger(__name__)
 
 SPOTIFY_CLIENT_ID = os.getenv('SPOTIFY_CLIENT_ID')
 SPOTIFY_CLIENT_SECRET = os.getenv('SPOTIFY_CLIENT_SECRET')
 SPOTIFY_REDIRECT_URI = os.getenv('SPOTIFY_REDIRECT_URI')
+
+# Debug log
+logger.info(f"Spotify Config: client_id={SPOTIFY_CLIENT_ID[:8] if SPOTIFY_CLIENT_ID else 'None'}..., redirect_uri={SPOTIFY_REDIRECT_URI}")
 
 SPOTIFY_AUTH_URL = 'https://accounts.spotify.com/authorize'
 SPOTIFY_TOKEN_URL = 'https://accounts.spotify.com/api/token'
