@@ -2,6 +2,16 @@
 
 > 📋 **Nuevo usuario?** Consulta el **[ÍNDICE DE DOCUMENTACIÓN](INDICE.md)** para saber por dónde empezar.
 
+## 🆕 ¿Quieres tomar control total de tu app? (NUEVO)
+
+**¡Empieza aquí!** 👉 [**GUIA_INDEPENDENCIA.md**](./GUIA_INDEPENDENCIA.md) ⭐
+
+Esta guía maestra te enseña:
+- ✅ Qué credenciales necesitas y cómo obtenerlas
+- ✅ Cómo desligarte del setup de Emergent AI
+- ✅ Cómo correr todo localmente con Expo Go
+- ✅ Cómo desplegar a tu propia infraestructura
+
 ## 📱 ¿Qué es este proyecto?
 
 Una aplicación móvil para líderes de alabanza que ayuda a crear listas de canciones usando:
@@ -17,6 +27,39 @@ Una aplicación móvil para líderes de alabanza que ayuda a crear listas de can
 - **Backend**: FastAPI con Python (No es Django)  
 - **Base de Datos**: Firebase Firestore
 - **IA**: Google Gemini AI
+
+---
+
+## 🎓 Guías de Independencia (NUEVO)
+
+### 1. [GUIA_INDEPENDENCIA.md](./GUIA_INDEPENDENCIA.md) ⭐
+**START HERE** - Guía maestra para tomar control total de tu app.
+- Entender la arquitectura actual
+- Qué hizo Emergent AI vs qué controlas tú
+- 3 caminos para independencia (rápido, medio, completo)
+- Plan de aprendizaje semanal
+
+### 2. [CREDENCIALES_COMPLETAS.md](./CREDENCIALES_COMPLETAS.md) 🔑
+Cada credencial explicada en detalle con pasos específicos:
+- 🔥 Firebase (5 frontend + 3 backend)
+- 🤖 OpenAI API (1 + costos)
+- 🎵 Spotify OAuth (3 + dashboard setup)
+- ▶️ YouTube Music OAuth (3 + Google Cloud Console)
+- 🌐 Backend URL configuration
+
+### 3. [MIGRACION_BACKEND.md](./MIGRACION_BACKEND.md) 🚀
+Cómo migrar tu backend:
+- 💻 Opción Local: Desarrollo en tu computadora
+- ☁️ Opción Cloud: Railway, Render, Google Cloud Run
+- 📊 Comparación de servicios
+- 🔧 Troubleshooting completo
+
+### 4. [PRUEBAS_LOCALES.md](./PRUEBAS_LOCALES.md) 🧪
+Probar todo localmente con Expo Go:
+- ⚙️ Setup paso a paso
+- 📱 Usar Expo Go en tu teléfono
+- ✅ 6 escenarios de prueba completos
+- 🐛 Debugging y herramientas
 
 ---
 
