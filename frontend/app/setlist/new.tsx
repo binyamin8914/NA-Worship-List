@@ -482,12 +482,17 @@ export default function SetlistScreen() {
       if (token) {
         apiClient.setToken(token);
         
+        // Include blockKey and customKey for each song
         const setlistData = {
           name: listName,
           theme: params.theme as string || '',
           blocks: blocks.map((b) => ({
             type: b.type,
-            songs: b.songs.map((s) => s.id),
+            blockKey: b.blockKey || null,
+            songs: b.songs.map((s) => ({
+              id: s.id,
+              customKey: s.customKey || null,
+            })),
           })),
         };
         
