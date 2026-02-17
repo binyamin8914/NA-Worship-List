@@ -1,5 +1,7 @@
 # NA Worship List - Lista Inteligente de Alabanza
 
+> 📋 **Nuevo usuario?** Consulta el **[ÍNDICE DE DOCUMENTACIÓN](INDICE.md)** para saber por dónde empezar.
+
 ## 📱 ¿Qué es este proyecto?
 
 Una aplicación móvil para líderes de alabanza que ayuda a crear listas de canciones usando:
