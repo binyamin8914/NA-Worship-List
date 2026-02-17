@@ -36,6 +36,13 @@ interface SpotifyTrack {
   duration_ms?: number;
 }
 
+interface YouTubeVideo {
+  id: string;
+  title: string;
+  channel: string;
+  url: string;
+}
+
 export default function LibraryScreen() {
   const [songs, setSongs] = useState<Song[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,7 +67,7 @@ export default function LibraryScreen() {
   
   // YouTube Music tab state
   const [ytMusicSearchQuery, setYtMusicSearchQuery] = useState('');
-  const [ytMusicResults, setYtMusicResults] = useState<any[]>([]);
+  const [ytMusicResults, setYtMusicResults] = useState<YouTubeVideo[]>([]);
   const [loadingYTMusic, setLoadingYTMusic] = useState(false);
   
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -204,7 +211,9 @@ export default function LibraryScreen() {
       const token = await getIdToken();
       if (token) {
         apiClient.setToken(token);
-        const searchQuery = `${track.name} ${track.artists.map(a => a.name).join(' ')}`;
+        // Limit to first 2 artists to avoid overly long queries
+        const artistNames = track.artists.slice(0, 2).map(a => a.name).join(' ');
+        const searchQuery = `${track.name} ${artistNames}`;
         const ytResponse = await apiClient.searchYouTube(searchQuery, 1);
         
         if (ytResponse.videos && ytResponse.videos.length > 0) {
@@ -247,7 +256,7 @@ export default function LibraryScreen() {
     }
   };
 
-  const importFromYouTubeMusic = async (video: any) => {
+  const importFromYouTubeMusic = async (video: YouTubeVideo) => {
     setImporting(true);
     try {
       const token = await getIdToken();
@@ -1031,7 +1040,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   resultsList: {
-    maxHeight: 300,
+    flexGrow: 0,
+    flexShrink: 1,
   },
   playlistsSection: {
     marginTop: 8,
