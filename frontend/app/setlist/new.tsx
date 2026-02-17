@@ -50,7 +50,7 @@ interface SpotifyTrack {
   external_urls: { spotify: string };
 }
 
-type SuggestionTab = 'biblioteca' | 'spotify';
+type SuggestionTab = 'biblioteca' | 'spotify' | 'ytmusic';
 
 // Spotify track interface
 interface SpotifyTrack {
@@ -78,6 +78,7 @@ export default function SetlistScreen() {
   const [librarySongs, setLibrarySongs] = useState<Song[]>([]);
   const [spotifyConnected, setSpotifyConnected] = useState(false);
   const [spotifyPlaylists, setSpotifyPlaylists] = useState<any[]>([]);
+  const [youtubeMusicConnected, setYoutubeMusicConnected] = useState(false);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [importing, setImporting] = useState(false);
@@ -97,6 +98,12 @@ export default function SetlistScreen() {
   // Spotify AI state
   const [spotifyAISuggestions, setSpotifyAISuggestions] = useState<SpotifyTrack[]>([]);
   const [loadingSpotifyAI, setLoadingSpotifyAI] = useState(false);
+  
+  // YouTube Music state
+  const [youtubeMusicResults, setYoutubeMusicResults] = useState<any[]>([]);
+  const [loadingYouTubeMusic, setLoadingYouTubeMusic] = useState(false);
+  const [youtubeMusicAISuggestions, setYoutubeMusicAISuggestions] = useState<any[]>([]);
+  const [loadingYouTubeMusicAI, setLoadingYouTubeMusicAI] = useState(false);
   
   // Semantic Search state
   const [themeSearchQuery, setThemeSearchQuery] = useState('');
@@ -203,6 +210,7 @@ export default function SetlistScreen() {
     setAiMessage('');
     loadLibrarySongs(block);
     checkSpotifyStatus();
+    checkYouTubeMusicStatus();
     // Don't auto-load AI suggestions - user will click button instead
   };
 
@@ -414,6 +422,108 @@ export default function SetlistScreen() {
       }
     } catch (error) {
       setSpotifyConnected(false);
+    }
+  };
+
+  const checkYouTubeMusicStatus = async () => {
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        // For now, we'll assume YouTube Music is not connected
+        // This can be updated when YouTube Music OAuth is implemented
+        setYoutubeMusicConnected(false);
+      }
+    } catch (error) {
+      setYoutubeMusicConnected(false);
+    }
+  };
+
+  const searchYouTubeMusic = async () => {
+    if (!searchQuery.trim()) return;
+    
+    setLoadingYouTubeMusic(true);
+    setYoutubeMusicResults([]);
+    
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        // Use YouTube search for now (can be updated for YouTube Music specific search)
+        const response = await apiClient.searchYouTube(searchQuery);
+        setYoutubeMusicResults(response.videos || []);
+      }
+    } catch (error: any) {
+      console.error('YouTube Music search error:', error);
+      Alert.alert('Error', 'No se pudo buscar en YouTube Music');
+    } finally {
+      setLoadingYouTubeMusic(false);
+    }
+  };
+
+  const getYouTubeMusicAISuggestions = async () => {
+    setLoadingYouTubeMusicAI(true);
+    setYoutubeMusicAISuggestions([]);
+    
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const theme = params.theme as string || 'adoración';
+        const searchTerms = [
+          `${theme} cristiana música`,
+          `${theme} alabanza`,
+          `${theme} worship español`,
+        ];
+        
+        // Try each search term and combine results
+        const allVideos: any[] = [];
+        for (const term of searchTerms) {
+          try {
+            const response = await apiClient.searchYouTube(term);
+            if (response.videos) {
+              allVideos.push(...response.videos.slice(0, 2));
+            }
+          } catch (e) {
+            // Continue with other search terms
+          }
+        }
+        
+        // Remove duplicates and limit to 5
+        const uniqueVideos = allVideos
+          .filter((video, index, self) => 
+            index === self.findIndex(v => v.id === video.id)
+          )
+          .slice(0, 5);
+        
+        setYoutubeMusicAISuggestions(uniqueVideos);
+      }
+    } catch (error: any) {
+      console.error('YouTube Music AI error:', error);
+      Alert.alert('Error', 'No se pudieron cargar sugerencias de YouTube Music');
+    } finally {
+      setLoadingYouTubeMusicAI(false);
+    }
+  };
+
+  const handleYouTubeMusicSelect = async (video: any) => {
+    setImporting(true);
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const response = await apiClient.importSong(video.url);
+        
+        if (response.song) {
+          handleSelectSong(response.song);
+          Alert.alert('Éxito', `"${video.title}" importada y agregada al bloque`);
+        }
+      }
+    } catch (error: any) {
+      console.error('Import error:', error);
+      Alert.alert('Error', 'No se pudo importar la canción');
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -1300,6 +1410,124 @@ export default function SetlistScreen() {
     </View>
   );
 
+  const renderYouTubeMusicTab = () => (
+    <View style={styles.tabContentContainer}>
+      {/* Search Bar for YouTube Music with AI button */}
+      <View style={styles.searchRow}>
+        <View style={styles.searchContainer}>
+          <Ionicons name="play-circle" size={18} color="#FF0000" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Buscar en YouTube Music..."
+            placeholderTextColor={QuadrangularTheme.text.disabled}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onSubmitEditing={searchYouTubeMusic}
+            returnKeyType="search"
+          />
+          <TouchableOpacity onPress={searchYouTubeMusic} disabled={loadingYouTubeMusic}>
+            {loadingYouTubeMusic ? (
+              <ActivityIndicator size="small" color="#FF0000" />
+            ) : (
+              <Ionicons name="search" size={22} color="#FF0000" />
+            )}
+          </TouchableOpacity>
+        </View>
+        
+        {/* AI Suggest Button */}
+        <TouchableOpacity
+          style={[styles.aiSuggestButton, { backgroundColor: '#FF0000' }]}
+          onPress={getYouTubeMusicAISuggestions}
+          disabled={loadingYouTubeMusicAI}
+        >
+          {loadingYouTubeMusicAI ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Ionicons name="sparkles" size={20} color="#fff" />
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {/* Note about Christian music */}
+      <Text style={styles.motivationalText}>
+        🎵 La IA sugiere solo canciones cristianas basadas en el tema del culto
+      </Text>
+
+      <ScrollView contentContainerStyle={styles.tabContent}>
+        {/* AI Suggestions Section */}
+        {youtubeMusicAISuggestions.length > 0 && (
+          <View style={styles.spotifySection}>
+            <View style={styles.spotifySectionHeader}>
+              <Ionicons name="sparkles" size={16} color={QuadrangularTheme.purple} />
+              <Text style={styles.spotifySectionTitle}>Sugerencias IA desde YouTube Music</Text>
+            </View>
+            {youtubeMusicAISuggestions.map((video) => (
+              <TouchableOpacity
+                key={video.id}
+                style={[styles.songItem, styles.aiSongItemHighlight]}
+                onPress={() => handleYouTubeMusicSelect(video)}
+                disabled={importing}
+              >
+                <Ionicons name="sparkles" size={22} color={QuadrangularTheme.purple} />
+                <View style={styles.songItemInfo}>
+                  <Text style={styles.songItemTitle} numberOfLines={1}>{video.title}</Text>
+                  <Text style={styles.songItemArtist} numberOfLines={1}>
+                    {video.channel}
+                  </Text>
+                </View>
+                {importing ? (
+                  <ActivityIndicator size="small" color={currentBlock?.color} />
+                ) : (
+                  <Ionicons name="add-circle" size={24} color={currentBlock?.color} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {/* Search Results from YouTube Music */}
+        {youtubeMusicResults.length > 0 && (
+          <View style={styles.spotifySection}>
+            <View style={styles.spotifySectionHeader}>
+              <Ionicons name="search" size={16} color="#FF0000" />
+              <Text style={styles.spotifySectionTitle}>Resultados de búsqueda</Text>
+            </View>
+            {youtubeMusicResults.map((video) => (
+              <TouchableOpacity
+                key={video.id}
+                style={styles.songItem}
+                onPress={() => handleYouTubeMusicSelect(video)}
+                disabled={importing}
+              >
+                <Ionicons name="musical-note" size={22} color="#FF0000" />
+                <View style={styles.songItemInfo}>
+                  <Text style={styles.songItemTitle} numberOfLines={1}>{video.title}</Text>
+                  <Text style={styles.songItemArtist} numberOfLines={1}>
+                    {video.channel}
+                  </Text>
+                </View>
+                {importing ? (
+                  <ActivityIndicator size="small" color={currentBlock?.color} />
+                ) : (
+                  <Ionicons name="add-circle" size={24} color={currentBlock?.color} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {/* Empty state */}
+        {!loadingYouTubeMusic && youtubeMusicResults.length === 0 && youtubeMusicAISuggestions.length === 0 && (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="play-circle-outline" size={48} color={QuadrangularTheme.text.disabled} />
+            <Text style={styles.emptyText}>Busca canciones en YouTube Music</Text>
+            <Text style={styles.emptySubtext}>O usa el botón de IA para obtener sugerencias</Text>
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+
   const renderThemeSearchTab = () => (
     <ScrollView contentContainerStyle={styles.tabContent}>
       {/* Search Header */}
@@ -1497,12 +1725,24 @@ export default function SetlistScreen() {
               <Text style={[styles.tabBtnText, activeTab === 'spotify' && styles.tabBtnTextActive]}>Spotify</Text>
             </TouchableOpacity>
           )}
+          
+          {/* YouTube Music Tab - Only shown if connected */}
+          {youtubeMusicConnected && (
+            <TouchableOpacity
+              style={[styles.tabBtn, activeTab === 'ytmusic' && styles.tabBtnActive, { backgroundColor: activeTab === 'ytmusic' ? '#FF0000' : QuadrangularTheme.background.card }]}
+              onPress={() => setActiveTab('ytmusic')}
+            >
+              <Ionicons name="logo-youtube" size={16} color={activeTab === 'ytmusic' ? '#fff' : '#FF0000'} />
+              <Text style={[styles.tabBtnText, activeTab === 'ytmusic' && styles.tabBtnTextActive]}>YT Music</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Tab Content - Takes remaining space */}
         <View style={styles.tabContentWrapper}>
           {activeTab === 'biblioteca' && renderLibraryTab()}
           {activeTab === 'spotify' && renderSpotifyTab()}
+          {activeTab === 'ytmusic' && renderYouTubeMusicTab()}
         </View>
       </View>
     </Modal>
