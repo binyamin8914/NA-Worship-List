@@ -2,9 +2,27 @@
 
 > 📋 **Nuevo usuario?** Consulta el **[ÍNDICE DE DOCUMENTACIÓN](INDICE.md)** para saber por dónde empezar.
 
-## 🆕 ¿Quieres tomar control total de tu app? (NUEVO)
+## ⚠️ IMPORTANTE: Corrección sobre IA (Actualizado 2026-02-17)
 
-**¡Empieza aquí!** 👉 [**GUIA_INDEPENDENCIA.md**](./GUIA_INDEPENDENCIA.md) ⭐
+**🎯 La app usa Gemini (GRATIS), NO OpenAI**
+
+Si leíste documentación anterior que mencionaba OpenAI, fue un error. Lee:
+👉 **[CORRECCION_GEMINI.md](./CORRECCION_GEMINI.md)** ⚠️
+
+**Resumen rápido:**
+- ✅ Tu código usa **Gemini** (Google AI) - GRATIS
+- ✅ Variable correcta: `EMERGENT_LLM_KEY`
+- ✅ Costo: $0/mes (no $0.50-$5/mes)
+- ✅ 13 credenciales totales (no 14)
+- ✅ **No necesitas cambiar nada en tu código**
+
+---
+
+## 🆕 ¿Quieres tomar control total de tu app?
+
+**¡Empieza aquí!** 👉 [**CORRECCION_GEMINI.md**](./CORRECCION_GEMINI.md) ⚠️ **LEE ESTO PRIMERO**
+
+Luego continúa con: [**GUIA_INDEPENDENCIA.md**](./GUIA_INDEPENDENCIA.md) ⭐
 
 Esta guía maestra te enseña:
 - ✅ Qué credenciales necesitas y cómo obtenerlas
@@ -26,7 +44,7 @@ Una aplicación móvil para líderes de alabanza que ayuda a crear listas de can
 - **Frontend**: React Native con Expo (No es Flutter)
 - **Backend**: FastAPI con Python (No es Django)  
 - **Base de Datos**: Firebase Firestore
-- **IA**: Google Gemini AI
+- **IA**: Google Gemini AI (GRATIS) ✅
 
 ---
 
