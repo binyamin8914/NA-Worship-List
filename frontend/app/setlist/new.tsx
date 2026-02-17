@@ -327,6 +327,49 @@ export default function SetlistScreen() {
     setBlocks(updatedBlocks);
   };
 
+  // Key management functions
+  const openBlockKeySelector = (blockType: string) => {
+    setKeySelectionTarget({ type: 'block', blockType });
+    setShowKeySelector(true);
+  };
+
+  const openSongKeySelector = (blockType: string, songIndex: number) => {
+    setKeySelectionTarget({ type: 'song', blockType, songIndex });
+    setShowKeySelector(true);
+  };
+
+  const handleKeySelect = (key: string | null) => {
+    if (!keySelectionTarget) return;
+
+    const updatedBlocks = blocks.map((block) => {
+      if (block.type === keySelectionTarget.blockType) {
+        if (keySelectionTarget.type === 'block') {
+          return { ...block, blockKey: key };
+        } else if (keySelectionTarget.type === 'song' && keySelectionTarget.songIndex !== undefined) {
+          const updatedSongs = [...block.songs];
+          updatedSongs[keySelectionTarget.songIndex] = {
+            ...updatedSongs[keySelectionTarget.songIndex],
+            customKey: key,
+          };
+          return { ...block, songs: updatedSongs };
+        }
+      }
+      return block;
+    });
+
+    setBlocks(updatedBlocks);
+    setShowKeySelector(false);
+    setKeySelectionTarget(null);
+  };
+
+  const getDisplayKey = (key: string): string => {
+    const index = MUSICAL_KEYS.indexOf(key);
+    if (index !== -1) {
+      return `${KEY_DISPLAY[index]}/${key}`;
+    }
+    return key;
+  };
+
   const getTotalSongs = () => {
     return blocks.reduce((total, block) => total + block.songs.length, 0);
   };
