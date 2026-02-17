@@ -17,12 +17,21 @@ import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient, Song } from '../../lib/api';
 
+// List of musical keys for selection
+const MUSICAL_KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const KEY_DISPLAY = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
+
+interface SetlistSong extends Song {
+  customKey?: string | null; // Override key for this song in setlist
+}
+
 interface SetlistBlock {
   type: 'rapidas' | 'ofrenda' | 'lentas' | 'final';
   title: string;
   color: string;
-  songs: Song[];
+  songs: SetlistSong[];
   maxSongs: number;
+  blockKey?: string | null; // Block-level key
 }
 
 interface YouTubeVideo {
