@@ -647,9 +647,17 @@ export default function SetlistScreen() {
         <View style={styles.aiHeaderInfo}>
           <Text style={styles.aiHeaderTitle}>Sugerencias con IA</Text>
           <Text style={styles.aiHeaderSubtitle}>
-            Gemini analiza tu biblioteca y sugiere canciones ideales para este bloque
+            Basado en tu biblioteca y las canciones del listado actual
           </Text>
         </View>
+      </View>
+
+      {/* Feedback Message */}
+      <View style={styles.aiFeedbackBanner}>
+        <Ionicons name="bulb-outline" size={18} color={QuadrangularTheme.yellow} />
+        <Text style={styles.aiFeedbackText}>
+          Mientras más canciones agregues a tu biblioteca, mejores serán mis sugerencias
+        </Text>
       </View>
 
       {/* Refresh button */}
@@ -695,9 +703,9 @@ export default function SetlistScreen() {
                 <Text style={styles.aiRankText}>#{index + 1}</Text>
               </View>
               <View style={styles.songItemInfo}>
-                <Text style={styles.songItemTitle} numberOfLines={1}>{song.metadata.title}</Text>
+                <Text style={styles.songItemTitle} numberOfLines={1}>{song.metadata?.title || 'Sin título'}</Text>
                 <Text style={styles.songItemArtist} numberOfLines={1}>
-                  {song.metadata.artist || 'Artista desconocido'}
+                  {song.metadata?.artist || 'Artista desconocido'}
                 </Text>
                 <View style={styles.aiSongMeta}>
                   {song.metadata.bpm && (
