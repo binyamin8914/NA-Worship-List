@@ -111,7 +111,7 @@ Credenciales OAuth para conectar con la API de Spotify.
 4. Completa:
    - **App name:** Worship List (o el que prefieras)
    - **App description:** Planificador de cultos de adoración
-   - **Redirect URI:** `https://liturgy-flow.preview.emergentagent.com/api/auth/spotify/callback`
+   - **Redirect URI:** `https://na-worshiplist.firebaseapp.com/api/auth/spotify/callback`
    - (O tu URL de backend + `/api/auth/spotify/callback`)
 5. Acepta los términos
 6. Una vez creada la app, verás:
@@ -125,7 +125,7 @@ Archivo: `backend/.env`
 ```env
 SPOTIFY_CLIENT_ID=tu_client_id_aqui
 SPOTIFY_CLIENT_SECRET=tu_client_secret_aqui
-SPOTIFY_REDIRECT_URI=https://liturgy-flow.preview.emergentagent.com/api/auth/spotify/callback
+SPOTIFY_REDIRECT_URI=https://na-worshiplist.firebaseapp.com/api/auth/spotify/callback
 ```
 
 **Importante:** El `SPOTIFY_REDIRECT_URI` debe coincidir EXACTAMENTE con lo que configuraste en Spotify Dashboard.
@@ -152,11 +152,12 @@ Credenciales OAuth de Google Cloud para conectar con YouTube Music.
    - **Name:** Worship List YouTube
    - **Authorized JavaScript origins:**
      ```
-     https://liturgy-flow.preview.emergentagent.com
+     https://na-worshiplist.firebaseapp.com
      ```
    - **Authorized redirect URIs:**
      ```
-     https://liturgy-flow.preview.emergentagent.com/api/auth/youtube/callback
+     https://na-worshiplist.firebaseapp.com/api/auth/youtube/callback
+     https://na-worshiplist.firebaseapp.com/api/auth/google/callback
      ```
 7. Copia el **Client ID** y **Client Secret**
 
@@ -175,7 +176,7 @@ Archivo: `backend/.env`
 ```env
 YOUTUBE_CLIENT_ID=123456789012-xxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com
 YOUTUBE_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxxxxxxxxxx
-YOUTUBE_REDIRECT_URI=https://liturgy-flow.preview.emergentagent.com/api/auth/youtube/callback
+YOUTUBE_REDIRECT_URI=https://na-worshiplist.firebaseapp.com/api/auth/youtube/callback
 ```
 
 ---
@@ -190,7 +191,7 @@ La URL donde está desplegado tu backend FastAPI.
 Archivo: `frontend/.env`
 
 ```env
-EXPO_PUBLIC_BACKEND_URL=https://liturgy-flow.preview.emergentagent.com
+EXPO_PUBLIC_BACKEND_URL=https://na-worshiplist.firebaseapp.com
 ```
 
 **Nota:** Si estás probando localmente, usa `http://localhost:8000`
@@ -212,7 +213,7 @@ EXPO_PUBLIC_FIREBASE_APP_ID=1:123456789012:web:abcdef123456
 EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID=G-XXXXXXXXXX
 
 # Backend URL
-EXPO_PUBLIC_BACKEND_URL=https://liturgy-flow.preview.emergentagent.com
+EXPO_PUBLIC_BACKEND_URL=https://na-worshiplist.firebaseapp.com
 ```
 
 ### `backend/.env`
@@ -229,12 +230,12 @@ EMERGENT_LLM_KEY=tu-clave-gemini
 # Spotify OAuth
 SPOTIFY_CLIENT_ID=tu-spotify-client-id
 SPOTIFY_CLIENT_SECRET=tu-spotify-client-secret
-SPOTIFY_REDIRECT_URI=https://tu-backend.com/api/auth/spotify/callback
+SPOTIFY_REDIRECT_URI=https://na-worshiplist.firebaseapp.com/api/auth/spotify/callback
 
 # YouTube Music OAuth
 YOUTUBE_CLIENT_ID=tu-youtube-client-id
 YOUTUBE_CLIENT_SECRET=tu-youtube-client-secret
-YOUTUBE_REDIRECT_URI=https://tu-backend.com/api/auth/youtube/callback
+YOUTUBE_REDIRECT_URI=https://na-worshiplist.firebaseapp.com/api/auth/youtube/callback
 
 # Server Config
 PORT=8000
