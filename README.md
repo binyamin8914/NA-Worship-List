@@ -1,1 +1,108 @@
-# Here are your Instructions
+# NA Worship List - Lista Inteligente de Alabanza
+
+## 📱 ¿Qué es este proyecto?
+
+Una aplicación móvil para líderes de alabanza que ayuda a crear listas de canciones usando:
+- **Inteligencia Artificial**: Analiza canciones para detectar BPM, tono, y temas teológicos
+- **Integración con YouTube y Spotify**: Importa canciones fácilmente
+- **Búsqueda Semántica**: Encuentra canciones por temas teológicos
+
+---
+
+## 🚀 Tecnología Usada
+
+- **Frontend**: React Native con Expo (No es Flutter)
+- **Backend**: FastAPI con Python (No es Django)  
+- **Base de Datos**: Firebase Firestore
+- **IA**: Google Gemini AI
+
+---
+
+## 📖 Documentación
+
+### 🎯 Para empezar a probar la app (LÉELO PRIMERO)
+**👉 [GUIA_DE_PRUEBAS.md](GUIA_DE_PRUEBAS.md)** - Guía completa en español que explica:
+- Qué tecnología se usa
+- Qué instalar y cómo configurar
+- Cómo probar con Expo Go en tu teléfono
+- Solución de problemas comunes
+
+### 📋 Documentación de cambios recientes
+- **[LEEME_PRIMERO.md](LEEME_PRIMERO.md)** - Resumen de cambios recientes
+- **[CAMBIOS_REALIZADOS.md](CAMBIOS_REALIZADOS.md)** - Detalles técnicos
+- **[CAMBIOS_VISUALES.md](CAMBIOS_VISUALES.md)** - Diagramas de la interfaz
+- **[SETUP_INSTRUCTIONS.md](SETUP_INSTRUCTIONS.md)** - Instrucciones de configuración (inglés)
+
+---
+
+## ⚡ Inicio Rápido
+
+### 1. Instalar Dependencias
+
+```bash
+# Backend
+cd backend
+pip install -r requirements.txt
+
+# Frontend
+cd frontend
+npm install
+```
+
+### 2. Configurar Variables de Entorno
+
+Crea archivos `.env` en `backend` y `frontend` (ver [GUIA_DE_PRUEBAS.md](GUIA_DE_PRUEBAS.md) para detalles).
+
+### 3. Ejecutar
+
+```bash
+# Terminal 1 - Backend
+cd backend
+uvicorn server:app --reload --host 0.0.0.0 --port 8001
+
+# Terminal 2 - Frontend  
+cd frontend
+npm start
+```
+
+### 4. Probar en tu Teléfono
+
+1. Instala **Expo Go** desde Play Store o App Store
+2. Escanea el código QR que aparece en la terminal
+3. ¡Listo! La app se cargará en tu teléfono
+
+Para más detalles, consulta **[GUIA_DE_PRUEBAS.md](GUIA_DE_PRUEBAS.md)**.
+
+---
+
+## ✨ Características Principales
+
+- ✅ Importar canciones desde YouTube
+- ✅ Importar desde playlists de Spotify
+- ✅ Búsqueda en YouTube Music
+- ✅ Análisis automático de BPM y tono con IA
+- ✅ Búsqueda por temas teológicos
+- ✅ Interfaz completamente en español
+- ✅ Sincronización en la nube con Firebase
+
+---
+
+## 🤝 Contribuir
+
+1. Clona el repositorio
+2. Crea una rama para tu cambio
+3. Haz commit de tus cambios
+4. Abre un Pull Request
+
+---
+
+## 📞 Soporte
+
+¿Problemas o preguntas? Consulta:
+1. **[GUIA_DE_PRUEBAS.md](GUIA_DE_PRUEBAS.md)** - Solución de problemas comunes
+2. Issues en GitHub
+3. Documentación de [Expo](https://docs.expo.dev/) y [FastAPI](https://fastapi.tiangolo.com/)
+
+---
+
+**Desarrollado con ❤️ para líderes de alabanza**
