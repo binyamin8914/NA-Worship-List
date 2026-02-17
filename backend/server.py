@@ -25,6 +25,7 @@ import secrets
 
 # Import services
 from spotify_service import SpotifyService
+from youtube_service import YouTubeMusicService
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -640,6 +641,172 @@ async def search_spotify(query: str, limit: int = 20, user: Dict[str, Any] = Dep
         return {"tracks": tracks}
     except Exception as e:
         logger.error(f"Spotify search failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# YouTube Music OAuth Routes
+@api_router.get("/auth/youtube/login")
+async def youtube_login(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Generate YouTube OAuth authorization URL"""
+    try:
+        state = user['uid']
+        auth_url = YouTubeMusicService.get_authorization_url(state)
+        return {"auth_url": auth_url}
+    except Exception as e:
+        logger.error(f"YouTube login failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/auth/youtube/callback")
+async def youtube_callback(code: str, state: str):
+    """Handle YouTube OAuth callback"""
+    try:
+        tokens = YouTubeMusicService.exchange_code_for_token(code)
+        user_token_ref = db.collection('user_tokens').document(state)
+        
+        # Get existing tokens or create new document
+        existing_doc = user_token_ref.get()
+        if existing_doc.exists:
+            existing_data = existing_doc.to_dict()
+        else:
+            existing_data = {}
+        
+        # Update with YouTube tokens
+        existing_data.update({
+            'youtube_access_token': tokens['access_token'],
+            'youtube_refresh_token': tokens.get('refresh_token'),  # May not always be present
+            'youtube_expires_at': datetime.now() + timedelta(seconds=tokens['expires_in']),
+            'updated_at': datetime.now()
+        })
+        
+        user_token_ref.set(existing_data)
+        return {"success": True, "message": "YouTube Music conectado"}
+    except Exception as e:
+        logger.error(f"YouTube callback failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/youtube/status")
+async def get_youtube_status(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Check if user has YouTube Music connected"""
+    try:
+        token_doc = db.collection('user_tokens').document(user['uid']).get()
+        if not token_doc.exists:
+            return {"connected": False}
+        token_data = token_doc.to_dict()
+        has_youtube = 'youtube_access_token' in token_data
+        return {"connected": has_youtube}
+    except Exception:
+        return {"connected": False}
+
+@api_router.get("/youtube/playlists")
+async def get_youtube_playlists(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Get user's YouTube playlists"""
+    try:
+        token_doc = db.collection('user_tokens').document(user['uid']).get()
+        if not token_doc.exists:
+            raise HTTPException(status_code=404, detail="YouTube Music no conectado")
+        
+        token_data = token_doc.to_dict()
+        access_token = token_data.get('youtube_access_token')
+        
+        if not access_token:
+            raise HTTPException(status_code=404, detail="YouTube Music no conectado")
+        
+        # Check if token is expired and refresh if needed
+        expires_at = token_data.get('youtube_expires_at')
+        if expires_at and expires_at < datetime.now():
+            refresh_token = token_data.get('youtube_refresh_token')
+            if refresh_token:
+                new_tokens = YouTubeMusicService.refresh_access_token(refresh_token)
+                access_token = new_tokens['access_token']
+                # Update tokens in database
+                token_doc.reference.update({
+                    'youtube_access_token': access_token,
+                    'youtube_expires_at': datetime.now() + timedelta(seconds=new_tokens['expires_in'])
+                })
+        
+        result = YouTubeMusicService.get_user_playlists(access_token)
+        playlists = []
+        
+        if 'items' in result:
+            for item in result['items']:
+                playlists.append({
+                    'id': item['id'],
+                    'name': item['snippet']['title'],
+                    'description': item['snippet'].get('description', ''),
+                    'thumbnail': item['snippet']['thumbnails']['default']['url'] if 'thumbnails' in item['snippet'] else None,
+                    'itemCount': item['contentDetails'].get('itemCount', 0)
+                })
+        
+        return {"playlists": playlists}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Get YouTube playlists failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/youtube/playlist/{playlist_id}/tracks")
+async def get_youtube_playlist_tracks(playlist_id: str, user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Get tracks from a YouTube playlist"""
+    try:
+        token_doc = db.collection('user_tokens').document(user['uid']).get()
+        if not token_doc.exists:
+            raise HTTPException(status_code=404, detail="YouTube Music no conectado")
+        
+        token_data = token_doc.to_dict()
+        access_token = token_data.get('youtube_access_token')
+        
+        result = YouTubeMusicService.get_playlist_items(access_token, playlist_id)
+        tracks = []
+        
+        if 'items' in result:
+            for item in result['items']:
+                snippet = item['snippet']
+                video_id = snippet['resourceId']['videoId']
+                tracks.append({
+                    'id': video_id,
+                    'title': snippet['title'],
+                    'channel': snippet['videoOwnerChannelTitle'],
+                    'thumbnail': snippet['thumbnails']['default']['url'] if 'thumbnails' in snippet else None,
+                    'url': f"https://www.youtube.com/watch?v={video_id}"
+                })
+        
+        return {"tracks": tracks}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Get YouTube playlist tracks failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/youtube/search_auth")
+async def search_youtube_auth(query: str, max_results: int = 20, user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Search YouTube with OAuth (for authenticated users)"""
+    try:
+        token_doc = db.collection('user_tokens').document(user['uid']).get()
+        if not token_doc.exists:
+            # Fall back to non-authenticated search
+            raise HTTPException(status_code=404, detail="YouTube Music no conectado")
+        
+        token_data = token_doc.to_dict()
+        access_token = token_data.get('youtube_access_token')
+        
+        result = YouTubeMusicService.search_videos(access_token, query, max_results)
+        videos = []
+        
+        if 'items' in result:
+            for item in result['items']:
+                video_id = item['id']['videoId']
+                videos.append({
+                    'id': video_id,
+                    'title': item['snippet']['title'],
+                    'channel': item['snippet']['channelTitle'],
+                    'thumbnail': item['snippet']['thumbnails']['default']['url'] if 'thumbnails' in item['snippet'] else None,
+                    'url': f"https://www.youtube.com/watch?v={video_id}"
+                })
+        
+        return {"videos": videos}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"YouTube auth search failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.get("/youtube/search")

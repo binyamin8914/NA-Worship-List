@@ -430,9 +430,8 @@ export default function SetlistScreen() {
       const token = await getIdToken();
       if (token) {
         apiClient.setToken(token);
-        // For now, we'll assume YouTube Music is not connected
-        // This can be updated when YouTube Music OAuth is implemented
-        setYoutubeMusicConnected(false);
+        const response = await apiClient.getYouTubeMusicStatus();
+        setYoutubeMusicConnected(response.connected);
       }
     } catch (error) {
       setYoutubeMusicConnected(false);
