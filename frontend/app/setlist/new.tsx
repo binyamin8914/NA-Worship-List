@@ -136,7 +136,7 @@ export default function SetlistScreen() {
         title: Texts.blocks.ofrenda,
         color: BlockColors.ofrenda,
         songs: [],
-        maxSongs: parseInt(params.offering as string),
+        maxSongs: 1,
         blockKey: null,
       });
     }
@@ -152,6 +152,17 @@ export default function SetlistScreen() {
       });
     }
 
+    if (params.postPreaching === 'true' || params.postPreaching === true) {
+      newBlocks.push({
+        type: 'postPreaching',
+        title: 'Post Predicación',
+        color: QuadrangularTheme.blue,
+        songs: [],
+        maxSongs: 2,
+        blockKey: null,
+      });
+    }
+
     if (params.closingSong === 'true' || params.closingSong === true) {
       newBlocks.push({
         type: 'final',
@@ -159,6 +170,18 @@ export default function SetlistScreen() {
         color: BlockColors.final,
         songs: [],
         maxSongs: 1,
+        blockKey: null,
+      });
+    }
+
+    if (params.others === 'true' || params.others === true) {
+      const othersTitle = params.othersReason ? `Otros (${params.othersReason})` : 'Otros';
+      newBlocks.push({
+        type: 'others',
+        title: othersTitle,
+        color: QuadrangularTheme.yellow,
+        songs: [],
+        maxSongs: 3,
         blockKey: null,
       });
     }
