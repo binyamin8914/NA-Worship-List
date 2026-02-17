@@ -118,7 +118,28 @@ export class ApiClient {
     return this.request(`/spotify/search?query=${encodeURIComponent(query)}&limit=${limit}`);
   }
 
-  // YouTube methods
+  // YouTube Music methods
+  async getYouTubeMusicAuthUrl() {
+    return this.request('/auth/youtube/login');
+  }
+
+  async getYouTubeMusicStatus() {
+    return this.request('/youtube/status');
+  }
+
+  async getYouTubeMusicPlaylists() {
+    return this.request('/youtube/playlists');
+  }
+
+  async getYouTubeMusicPlaylistTracks(playlistId: string) {
+    return this.request(`/youtube/playlist/${playlistId}/tracks`);
+  }
+
+  async searchYouTubeMusicAuth(query: string, maxResults: number = 20) {
+    return this.request(`/youtube/search_auth?query=${encodeURIComponent(query)}&max_results=${maxResults}`);
+  }
+
+  // YouTube methods (non-authenticated)
   async searchYouTube(query: string, maxResults: number = 20) {
     return this.request(`/youtube/search?query=${encodeURIComponent(query)}&max_results=${maxResults}`);
   }

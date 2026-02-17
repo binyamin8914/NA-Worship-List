@@ -86,11 +86,12 @@ const segmentStyles = StyleSheet.create({
 export default function SetupScreen() {
   const [fastSongs, setFastSongs] = useState(3);
   const [slowSongs, setSlowSongs] = useState(3);
-  const [offering, setOffering] = useState(1);
+  const [offering, setOffering] = useState(false);
+  const [postPreaching, setPostPreaching] = useState(false);
   const [closingSong, setClosingSong] = useState(true);
+  const [others, setOthers] = useState(false);
+  const [othersReason, setOthersReason] = useState('');
   const [theme, setTheme] = useState('');
-  const [keyPreference, setKeyPreference] = useState('');
-  const [skipKey, setSkipKey] = useState(true);
   const router = useRouter();
 
   const handleContinue = () => {
@@ -99,14 +100,21 @@ export default function SetupScreen() {
       return;
     }
 
-    // TODO: Guardar configuración y navegar a la vista de bloques
+    if (others && !othersReason.trim()) {
+      Alert.alert(Texts.common.error, 'Por favor especifica el motivo del bloque "Otros"');
+      return;
+    }
+
+    // Guardar configuración y navegar a la vista de bloques
     const config = {
       fastSongs,
       slowSongs,
-      offering,
+      offering: offering ? 1 : 0,
+      postPreaching: postPreaching,
       closingSong,
+      others,
+      othersReason: others ? othersReason : '',
       theme,
-      keyPreference: skipKey ? null : keyPreference,
     };
 
     console.log('✅ Configuración creada:', config);
@@ -159,16 +167,52 @@ export default function SetupScreen() {
 
       {/* Bloque: Ofrenda */}
       <View style={styles.compactSection}>
-        <View style={styles.blockRow}>
-          <View style={[styles.blockIndicator, { backgroundColor: BlockColors.ofrenda }]} />
-          <Text style={styles.blockTitle}>{Texts.setup.offering}</Text>
+        <View style={styles.blockRowSpaceBetween}>
+          <View style={styles.blockRow}>
+            <View style={[styles.blockIndicator, { backgroundColor: BlockColors.ofrenda }]} />
+            <Text style={styles.blockTitle}>{Texts.setup.offering}</Text>
+          </View>
+          <TouchableOpacity
+            style={[
+              styles.switch,
+              offering && styles.switchActive,
+              offering && { backgroundColor: BlockColors.ofrenda },
+            ]}
+            onPress={() => setOffering(!offering)}
+          >
+            <View
+              style={[
+                styles.switchThumb,
+                offering && styles.switchThumbActive,
+              ]}
+            />
+          </TouchableOpacity>
         </View>
-        <SegmentedControl
-          options={[0, 1, 2]}
-          value={offering}
-          onChange={setOffering}
-          color={BlockColors.ofrenda}
-        />
+      </View>
+
+      {/* Bloque: Post Predicación */}
+      <View style={styles.compactSection}>
+        <View style={styles.blockRowSpaceBetween}>
+          <View style={styles.blockRow}>
+            <View style={[styles.blockIndicator, { backgroundColor: QuadrangularTheme.blue }]} />
+            <Text style={styles.blockTitle}>Post Predicación</Text>
+          </View>
+          <TouchableOpacity
+            style={[
+              styles.switch,
+              postPreaching && styles.switchActive,
+              postPreaching && { backgroundColor: QuadrangularTheme.blue },
+            ]}
+            onPress={() => setPostPreaching(!postPreaching)}
+          >
+            <View
+              style={[
+                styles.switchThumb,
+                postPreaching && styles.switchThumbActive,
+              ]}
+            />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Bloque: Canto Final */}
@@ -196,6 +240,48 @@ export default function SetupScreen() {
         </View>
       </View>
 
+      {/* Bloque: Otros */}
+      <View style={styles.compactSection}>
+        <View style={styles.blockRowSpaceBetween}>
+          <View style={styles.blockRow}>
+            <View style={[styles.blockIndicator, { backgroundColor: QuadrangularTheme.yellow }]} />
+            <Text style={styles.blockTitle}>Otros (Especial)</Text>
+          </View>
+          <TouchableOpacity
+            style={[
+              styles.switch,
+              others && styles.switchActive,
+              others && { backgroundColor: QuadrangularTheme.yellow },
+            ]}
+            onPress={() => setOthers(!others)}
+          >
+            <View
+              style={[
+                styles.switchThumb,
+                others && styles.switchThumbActive,
+              ]}
+            />
+          </TouchableOpacity>
+        </View>
+        {others && (
+          <View style={[styles.inputContainer, { marginTop: 10 }]}>
+            <Ionicons
+              name="pencil-outline"
+              size={18}
+              color={QuadrangularTheme.dark.text.secondary}
+              style={styles.inputIcon}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder='Ej: "Especial", "Presentación de bebés", etc.'
+              placeholderTextColor={QuadrangularTheme.dark.text.disabled}
+              value={othersReason}
+              onChangeText={setOthersReason}
+            />
+          </View>
+        )}
+      </View>
+
       {/* Tema del Sermón */}
       <View style={styles.compactSection}>
         <Text style={[styles.blockTitle, { marginBottom: 10 }]}>{Texts.setup.theme}</Text>
@@ -214,48 +300,6 @@ export default function SetupScreen() {
             onChangeText={setTheme}
           />
         </View>
-      </View>
-
-      {/* Preferencia de Tonalidad */}
-      <View style={styles.compactSection}>
-        <View style={styles.blockRowSpaceBetween}>
-          <Text style={styles.blockTitle}>{Texts.setup.keyPreference}</Text>
-          <TouchableOpacity
-            style={[
-              styles.switch,
-              !skipKey && styles.switchActive,
-              !skipKey && { backgroundColor: QuadrangularTheme.purple },
-            ]}
-            onPress={() => setSkipKey(!skipKey)}
-          >
-            <View
-              style={[
-                styles.switchThumb,
-                !skipKey && styles.switchThumbActive,
-              ]}
-            />
-          </TouchableOpacity>
-        </View>
-        {!skipKey && (
-          <View style={[styles.inputContainer, { marginTop: 10 }]}>
-            <Ionicons
-              name="musical-note"
-              size={18}
-              color={QuadrangularTheme.dark.text.secondary}
-              style={styles.inputIcon}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder={Texts.setup.keyPlaceholder}
-              placeholderTextColor={QuadrangularTheme.dark.text.disabled}
-              value={keyPreference}
-              onChangeText={setKeyPreference}
-            />
-          </View>
-        )}
-        {skipKey && (
-          <Text style={styles.helperText}>{Texts.setup.skipKey}</Text>
-        )}
       </View>
 
       <TouchableOpacity style={styles.continueButton} onPress={handleContinue}>
