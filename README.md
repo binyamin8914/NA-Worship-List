@@ -34,6 +34,13 @@ Una aplicación móvil para líderes de alabanza que ayuda a crear listas de can
 ### 🏗️ Arquitectura y diagramas
 - **[ARQUITECTURA.md](ARQUITECTURA.md)** - Diagramas visuales del sistema y flujos de trabajo
 - **[ESTRUCTURA_TABS.md](ESTRUCTURA_TABS.md)** - Explicación completa de la navegación y pestañas de la app
+- **[NAVEGACION_TABS.md](NAVEGACION_TABS.md)** - Sistema de pestañas dinámicas basado en cuentas conectadas
+
+### 🔐 Configuración de OAuth
+- **[YOUTUBE_MUSIC_SETUP_GUIDE.md](YOUTUBE_MUSIC_SETUP_GUIDE.md)** - Guía de configuración de YouTube Music OAuth
+- **[YOUTUBE_MUSIC_OAUTH_SETUP.md](YOUTUBE_MUSIC_OAUTH_SETUP.md)** - Configuración detallada de OAuth paso a paso
+- **[URIS_YOUTUBE_MUSIC.md](URIS_YOUTUBE_MUSIC.md)** - URIs necesarias para diferentes plataformas de hosting
+- **[RESUMEN_YOUTUBE_MUSIC.md](RESUMEN_YOUTUBE_MUSIC.md)** - Resumen técnico de la implementación
 
 ### 📋 Documentación de cambios recientes
 - **[LEEME_PRIMERO.md](LEEME_PRIMERO.md)** - Resumen de cambios recientes
