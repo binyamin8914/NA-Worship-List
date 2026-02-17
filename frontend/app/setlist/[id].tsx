@@ -17,6 +17,18 @@ import { apiClient } from '../../lib/api';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
+// Musical keys for display
+const MUSICAL_KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const KEY_DISPLAY = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
+
+const getDisplayKey = (key: string): string => {
+  const index = MUSICAL_KEYS.indexOf(key);
+  if (index !== -1) {
+    return `${KEY_DISPLAY[index]}/${key}`;
+  }
+  return key;
+};
+
 interface SongMetadata {
   title: string;
   artist?: string;
@@ -29,10 +41,12 @@ interface SongMetadata {
 interface Song {
   id: string;
   metadata: SongMetadata;
+  customKey?: string | null;
 }
 
 interface SetlistBlock {
   type: string;
+  blockKey?: string | null;
   songs: Song[];
 }
 
@@ -112,24 +126,38 @@ export default function SetlistDetailScreen() {
       if (block.songs.length === 0) return;
       
       const color = blockColors[block.type] || '#6B46C1';
+      const blockKey = block.blockKey;
       
       songsHTML += `
-        <div style="margin-bottom: 20px;">
-          <div style="background-color: ${color}; color: white; padding: 10px 15px; border-radius: 8px 8px 0 0; font-weight: bold;">
-            ${blockLabels[block.type] || block.type}
+        <div style="margin-bottom: 24px; page-break-inside: avoid;">
+          <div style="background-color: ${color}; color: white; padding: 12px 16px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-weight: bold; font-size: 15px;">${blockLabels[block.type] || block.type}</span>
+            ${blockKey ? `<span style="background: rgba(255,255,255,0.25); padding: 4px 10px; border-radius: 12px; font-size: 12px;">Tono: ${getDisplayKey(blockKey)}</span>` : ''}
           </div>
-          <div style="border: 1px solid ${color}; border-top: none; border-radius: 0 0 8px 8px; padding: 10px;">
+          <div style="border: 2px solid ${color}; border-top: none; border-radius: 0 0 8px 8px;">
       `;
       
       block.songs.forEach((song, index) => {
+        const originalKey = song.metadata?.key;
+        const customKey = song.customKey;
+        const effectiveKey = customKey || block.blockKey || originalKey;
+        const isCustom = customKey && customKey !== originalKey;
+        
         songsHTML += `
-          <div style="padding: 10px; border-bottom: ${index < block.songs.length - 1 ? '1px solid #eee' : 'none'};">
-            <div style="font-weight: 600; font-size: 14px;">${song.metadata?.title || 'Sin título'}</div>
-            <div style="color: #666; font-size: 12px; margin-top: 2px;">${song.metadata?.artist || 'Artista desconocido'}</div>
-            <div style="display: flex; gap: 10px; margin-top: 5px; font-size: 11px; color: #888;">
-              ${song.metadata?.key ? `<span>🎵 ${song.metadata.key}</span>` : ''}
-              ${song.metadata?.bpm ? `<span>⏱ ${song.metadata.bpm} BPM</span>` : ''}
-              ${song.metadata?.theme ? `<span>📖 ${song.metadata.theme}</span>` : ''}
+          <div style="padding: 14px 16px; border-bottom: ${index < block.songs.length - 1 ? '1px solid #eee' : 'none'}; display: flex; align-items: flex-start;">
+            <div style="min-width: 28px; height: 28px; background: ${color}; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 12px; margin-right: 12px;">${index + 1}</div>
+            <div style="flex: 1;">
+              <div style="font-weight: 600; font-size: 14px; margin-bottom: 2px;">${song.metadata?.title || 'Sin título'}</div>
+              <div style="color: #666; font-size: 12px; margin-bottom: 6px;">${song.metadata?.artist || 'Artista desconocido'}</div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                ${effectiveKey ? `
+                  <span style="background: ${isCustom ? '#6B46C1' : color}; color: white; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;">
+                    ${isCustom ? '🎵 ' : ''}${getDisplayKey(effectiveKey)}
+                  </span>
+                ` : ''}
+                ${isCustom && originalKey ? `<span style="background: #eee; color: #666; padding: 3px 8px; border-radius: 4px; font-size: 10px;">Original: ${originalKey}</span>` : ''}
+                ${song.metadata?.bpm ? `<span style="background: #eee; color: #666; padding: 3px 8px; border-radius: 4px; font-size: 11px;">${song.metadata.bpm} BPM</span>` : ''}
+              </div>
             </div>
           </div>
         `;
@@ -144,22 +172,24 @@ export default function SetlistDetailScreen() {
         <head>
           <meta charset="utf-8">
           <style>
+            @page { margin: 20px; }
             body {
               font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-              padding: 20px;
+              padding: 16px;
               color: #333;
+              background: #fff;
             }
             .header {
               text-align: center;
               margin-bottom: 30px;
               padding-bottom: 20px;
-              border-bottom: 2px solid #6B46C1;
+              border-bottom: 3px solid #6B46C1;
             }
             .title {
-              font-size: 24px;
+              font-size: 26px;
               font-weight: bold;
               color: #6B46C1;
-              margin-bottom: 5px;
+              margin-bottom: 8px;
             }
             .theme {
               font-size: 16px;
@@ -170,6 +200,19 @@ export default function SetlistDetailScreen() {
               font-size: 12px;
               color: #999;
               margin-top: 10px;
+            }
+            .legend {
+              background: #f8f8f8;
+              padding: 12px 16px;
+              border-radius: 8px;
+              margin-bottom: 24px;
+              font-size: 11px;
+              color: #666;
+            }
+            .legend-title {
+              font-weight: bold;
+              margin-bottom: 6px;
+              color: #333;
             }
             .footer {
               text-align: center;
@@ -186,6 +229,11 @@ export default function SetlistDetailScreen() {
             <div class="title">${setlist.name}</div>
             ${setlist.theme ? `<div class="theme">Tema: ${setlist.theme}</div>` : ''}
             <div class="date">${formatDate(setlist.created_at)}</div>
+          </div>
+          
+          <div class="legend">
+            <div class="legend-title">Leyenda de Tonos:</div>
+            🎵 = Tono personalizado | Sin emoji = Tono del bloque o original
           </div>
           
           ${songsHTML}
@@ -235,10 +283,14 @@ export default function SetlistDetailScreen() {
     
     setlist.blocks_with_songs.forEach((block) => {
       if (block.songs.length === 0) return;
-      shareText += `\n${blockLabels[block.type]}:\n`;
+      shareText += `\n${blockLabels[block.type]}`;
+      if (block.blockKey) shareText += ` (${getDisplayKey(block.blockKey)})`;
+      shareText += ':\n';
+      
       block.songs.forEach((song, index) => {
+        const effectiveKey = song.customKey || block.blockKey || song.metadata?.key;
         shareText += `${index + 1}. ${song.metadata?.title || 'Sin título'}`;
-        if (song.metadata?.key) shareText += ` (${song.metadata.key})`;
+        if (effectiveKey) shareText += ` - ${getDisplayKey(effectiveKey)}`;
         shareText += '\n';
       });
     });
@@ -269,36 +321,62 @@ export default function SetlistDetailScreen() {
       <View key={block.type} style={styles.block}>
         <View style={[styles.blockHeader, { backgroundColor: color }]}>
           <Text style={styles.blockTitle}>{blockLabels[block.type] || block.type}</Text>
-          <Text style={styles.blockCount}>{block.songs.length}</Text>
+          <View style={styles.blockHeaderRight}>
+            {block.blockKey && (
+              <View style={styles.blockKeyBadge}>
+                <Ionicons name="musical-note" size={12} color="#fff" />
+                <Text style={styles.blockKeyText}>{getDisplayKey(block.blockKey)}</Text>
+              </View>
+            )}
+            <Text style={styles.blockCount}>{block.songs.length}</Text>
+          </View>
         </View>
         
-        {block.songs.map((song, index) => (
-          <View key={index} style={styles.songItem}>
-            <View style={[styles.songNumber, { backgroundColor: color }]}>
-              <Text style={styles.songNumberText}>{index + 1}</Text>
-            </View>
-            <View style={styles.songInfo}>
-              <Text style={styles.songTitle} numberOfLines={1}>
-                {song.metadata?.title || 'Sin título'}
-              </Text>
-              <Text style={styles.songArtist} numberOfLines={1}>
-                {song.metadata?.artist || 'Artista desconocido'}
-              </Text>
-              <View style={styles.songMeta}>
-                {song.metadata?.key && (
-                  <View style={[styles.metaBadge, { backgroundColor: color }]}>
-                    <Text style={styles.metaBadgeText}>{song.metadata.key}</Text>
-                  </View>
-                )}
-                {song.metadata?.bpm && (
-                  <View style={styles.metaBadge}>
-                    <Text style={styles.metaBadgeText}>{song.metadata.bpm} BPM</Text>
-                  </View>
-                )}
+        {block.songs.map((song, index) => {
+          const originalKey = song.metadata?.key;
+          const customKey = song.customKey;
+          const effectiveKey = customKey || block.blockKey || originalKey;
+          const isCustom = customKey && customKey !== originalKey;
+          
+          return (
+            <View key={index} style={styles.songItem}>
+              <View style={[styles.songNumber, { backgroundColor: color }]}>
+                <Text style={styles.songNumberText}>{index + 1}</Text>
+              </View>
+              <View style={styles.songInfo}>
+                <Text style={styles.songTitle} numberOfLines={1}>
+                  {song.metadata?.title || 'Sin título'}
+                </Text>
+                <Text style={styles.songArtist} numberOfLines={1}>
+                  {song.metadata?.artist || 'Artista desconocido'}
+                </Text>
+                <View style={styles.songMeta}>
+                  {effectiveKey && (
+                    <View style={[styles.metaBadge, { backgroundColor: isCustom ? QuadrangularTheme.purple : color }]}>
+                      <Text style={styles.metaBadgeText}>
+                        {isCustom ? '🎵 ' : ''}{getDisplayKey(effectiveKey)}
+                      </Text>
+                    </View>
+                  )}
+                  {isCustom && originalKey && (
+                    <View style={[styles.metaBadge, { backgroundColor: QuadrangularTheme.background.card }]}>
+                      <Text style={[styles.metaBadgeText, { color: QuadrangularTheme.text.secondary }]}>
+                        Original: {originalKey}
+                      </Text>
+                    </View>
+                  )}
+                  {song.metadata?.bpm && (
+                    <View style={[styles.metaBadge, { backgroundColor: QuadrangularTheme.background.card }]}>
+                      <Text style={[styles.metaBadgeText, { color: QuadrangularTheme.text.secondary }]}>
+                        {song.metadata.bpm} BPM
+                      </Text>
+                    </View>
+                  )}
+                </View>
               </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
       </View>
     );
   };
@@ -434,6 +512,25 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#fff',
   },
+  blockHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  blockKeyBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 4,
+  },
+  blockKeyText: {
+    fontSize: 11,
+    color: '#fff',
+    fontWeight: '600',
+  },
   blockCount: {
     fontSize: 13,
     fontWeight: '600',
@@ -445,7 +542,7 @@ const styles = StyleSheet.create({
   },
   songItem: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     padding: 12,
     borderBottomWidth: 1,
     borderBottomColor: QuadrangularTheme.background.card,
@@ -475,16 +572,16 @@ const styles = StyleSheet.create({
   songArtist: {
     fontSize: 12,
     color: QuadrangularTheme.text.secondary,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   songMeta: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
   },
   metaBadge: {
-    backgroundColor: QuadrangularTheme.background.card,
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 4,
   },
   metaBadgeText: {
