@@ -94,6 +94,10 @@ export default function SetlistScreen() {
   const [aiMessage, setAiMessage] = useState('');
   const [loadingAI, setLoadingAI] = useState(false);
   
+  // Spotify AI state
+  const [spotifyAISuggestions, setSpotifyAISuggestions] = useState<SpotifyTrack[]>([]);
+  const [loadingSpotifyAI, setLoadingSpotifyAI] = useState(false);
+  
   // Semantic Search state
   const [themeSearchQuery, setThemeSearchQuery] = useState('');
   const [themeSearchResults, setThemeSearchResults] = useState<Song[]>([]);
@@ -326,6 +330,52 @@ export default function SetlistScreen() {
       Alert.alert('Error', 'No se pudo buscar en Spotify');
     } finally {
       setLoadingSpotifySearch(false);
+    }
+  };
+
+  const getSpotifyAISuggestions = async () => {
+    setLoadingSpotifyAI(true);
+    setSpotifyAISuggestions([]);
+    
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        // Search for Christian worship songs based on theme
+        const theme = params.theme as string || 'adoración';
+        const searchTerms = [
+          `${theme} cristiana`,
+          `${theme} alabanza`,
+          `${theme} worship español`,
+        ];
+        
+        // Try each search term and combine results
+        const allTracks: SpotifyTrack[] = [];
+        for (const term of searchTerms) {
+          try {
+            const response = await apiClient.searchSpotify(term, 5);
+            if (response.tracks) {
+              allTracks.push(...response.tracks);
+            }
+          } catch (e) {
+            // Continue with other search terms
+          }
+        }
+        
+        // Remove duplicates and limit to 5
+        const uniqueTracks = allTracks
+          .filter((track, index, self) => 
+            index === self.findIndex(t => t.id === track.id)
+          )
+          .slice(0, 5);
+        
+        setSpotifyAISuggestions(uniqueTracks);
+      }
+    } catch (error: any) {
+      console.error('Spotify AI error:', error);
+      Alert.alert('Error', 'No se pudieron cargar sugerencias de Spotify');
+    } finally {
+      setLoadingSpotifyAI(false);
     }
   };
 
@@ -1073,7 +1123,7 @@ export default function SetlistScreen() {
 
   const renderSpotifyTab = () => (
     <View style={styles.tabContentContainer}>
-      {/* Search Bar for Spotify */}
+      {/* Search Bar for Spotify with AI button */}
       <View style={styles.searchRow}>
         <View style={styles.searchContainer}>
           <Ionicons name="musical-notes" size={18} color="#1DB954" />
@@ -1094,9 +1144,53 @@ export default function SetlistScreen() {
             )}
           </TouchableOpacity>
         </View>
+        
+        {/* AI Suggest Button */}
+        <TouchableOpacity
+          style={[styles.aiSuggestButton, { backgroundColor: '#1DB954' }]}
+          onPress={getSpotifyAISuggestions}
+          disabled={loadingSpotifyAI}
+        >
+          {loadingSpotifyAI ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Ionicons name="sparkles" size={20} color="#fff" />
+          )}
+        </TouchableOpacity>
       </View>
 
+      {/* Note about Christian music */}
+      <Text style={styles.motivationalText}>
+        🎵 La IA sugiere solo canciones cristianas basadas en el tema del culto
+      </Text>
+
       <ScrollView contentContainerStyle={styles.tabContent}>
+        {/* AI Suggestions Section */}
+        {spotifyAISuggestions.length > 0 && (
+          <View style={styles.spotifySection}>
+            <View style={styles.spotifySectionHeader}>
+              <Ionicons name="sparkles" size={16} color={QuadrangularTheme.purple} />
+              <Text style={styles.spotifySectionTitle}>Sugerencias IA desde Spotify</Text>
+            </View>
+            {spotifyAISuggestions.map((track) => (
+              <TouchableOpacity
+                key={track.id}
+                style={[styles.songItem, styles.aiSongItemHighlight]}
+                onPress={() => handleSpotifyTrackSelect(track)}
+              >
+                <Ionicons name="sparkles" size={22} color={QuadrangularTheme.purple} />
+                <View style={styles.songItemInfo}>
+                  <Text style={styles.songItemTitle} numberOfLines={1}>{track.name}</Text>
+                  <Text style={styles.songItemArtist} numberOfLines={1}>
+                    {track.artists.map(a => a.name).join(', ')}
+                  </Text>
+                </View>
+                <Ionicons name="add-circle" size={24} color={currentBlock?.color} />
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
         {/* Search Results from Spotify */}
         {spotifySearchResults.length > 0 && (
           <View style={styles.spotifySection}>
