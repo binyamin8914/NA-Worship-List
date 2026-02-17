@@ -224,7 +224,7 @@ export default function SetlistScreen() {
         
         if (moodFilter) {
           filteredSongs = filteredSongs.filter(
-            (song: Song) => song.metadata.mood === moodFilter
+            (song: Song) => song.metadata?.mood === moodFilter
           );
         }
 
@@ -236,6 +236,69 @@ export default function SetlistScreen() {
     } finally {
       setLoadingSuggestions(false);
     }
+  };
+
+  // Spotify functions
+  const loadPlaylistTracks = async (playlist: any) => {
+    setSelectedPlaylist(playlist);
+    setLoadingPlaylistTracks(true);
+    setPlaylistTracks([]);
+    
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const response = await apiClient.getSpotifyPlaylistTracks(playlist.id);
+        setPlaylistTracks(response.tracks || []);
+      }
+    } catch (error: any) {
+      console.error('Error loading playlist tracks:', error);
+      Alert.alert('Error', 'No se pudieron cargar las canciones de la playlist');
+    } finally {
+      setLoadingPlaylistTracks(false);
+    }
+  };
+
+  const searchSpotifyCatalog = async () => {
+    if (!searchQuery.trim()) return;
+    
+    setLoadingSpotifySearch(true);
+    setSpotifySearchResults([]);
+    
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const response = await apiClient.searchSpotify(searchQuery, 20);
+        setSpotifySearchResults(response.tracks || []);
+      }
+    } catch (error: any) {
+      console.error('Spotify search error:', error);
+      Alert.alert('Error', 'No se pudo buscar en Spotify');
+    } finally {
+      setLoadingSpotifySearch(false);
+    }
+  };
+
+  const handleSpotifyTrackSelect = async (track: SpotifyTrack) => {
+    // Create a song object from Spotify track
+    const spotifySong: Song = {
+      id: `spotify_${track.id}`,
+      user_id: '',
+      youtube_url: '',
+      metadata: {
+        title: track.name,
+        artist: track.artists.map(a => a.name).join(', '),
+        bpm: null,
+        key: null,
+        mood: null,
+        theme: null,
+      },
+      created_at: new Date().toISOString(),
+    };
+    
+    handleSelectSong(spotifySong);
+    Alert.alert('Agregado', `"${track.name}" agregado al bloque`);
   };
 
   const checkSpotifyStatus = async () => {
