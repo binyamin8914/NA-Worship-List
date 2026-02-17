@@ -82,6 +82,14 @@ export default function SetlistScreen() {
   const [listName, setListName] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Key selector modal state
+  const [showKeySelector, setShowKeySelector] = useState(false);
+  const [keySelectionTarget, setKeySelectionTarget] = useState<{
+    type: 'block' | 'song';
+    blockType: string;
+    songIndex?: number;
+  } | null>(null);
+
   useEffect(() => {
     initializeBlocks();
   }, []);
@@ -96,6 +104,7 @@ export default function SetlistScreen() {
         color: BlockColors.rapidas,
         songs: [],
         maxSongs: parseInt(params.fastSongs as string),
+        blockKey: null,
       });
     }
 
@@ -106,6 +115,7 @@ export default function SetlistScreen() {
         color: BlockColors.ofrenda,
         songs: [],
         maxSongs: parseInt(params.offering as string),
+        blockKey: null,
       });
     }
 
@@ -116,6 +126,7 @@ export default function SetlistScreen() {
         color: BlockColors.lentas,
         songs: [],
         maxSongs: parseInt(params.slowSongs as string),
+        blockKey: null,
       });
     }
 
@@ -126,6 +137,7 @@ export default function SetlistScreen() {
         color: BlockColors.final,
         songs: [],
         maxSongs: 1,
+        blockKey: null,
       });
     }
 
