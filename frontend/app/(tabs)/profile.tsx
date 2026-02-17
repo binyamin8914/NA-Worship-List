@@ -51,11 +51,15 @@ export default function ProfileScreen() {
         apiClient.setToken(token);
         const response = await apiClient.getSpotifyAuthUrl();
         
-        // Open Spotify auth in browser
+        console.log('Spotify Auth URL:', response.auth_url);
+        
+        // Open Spotify auth in browser - use same redirect as backend
         const result = await WebBrowser.openAuthSessionAsync(
           response.auth_url,
-          'https://liturgy-flow.preview.emergentagent.com/auth/spotify/callback'
+          'https://liturgy-flow.preview.emergentagent.com/api/auth/spotify/callback'
         );
+        
+        console.log('WebBrowser result:', result);
         
         if (result.type === 'success') {
           Alert.alert('Éxito', 'Spotify conectado correctamente');
