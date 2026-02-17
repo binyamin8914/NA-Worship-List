@@ -892,32 +892,138 @@ export default function SetlistScreen() {
 
   const renderSpotifyTab = () => (
     <View style={styles.tabContentContainer}>
-      {!spotifyConnected ? (
-        <View style={styles.connectContainer}>
-          <Ionicons name="logo-spotify" size={64} color="#1DB954" style={{ marginBottom: 16 }} />
-          <Text style={styles.connectTitle}>Conecta tu Spotify</Text>
-          <Text style={styles.connectSubtitle}>
-            Ve a tu Perfil para conectar tu cuenta de Spotify y acceder a tus playlists
-          </Text>
-          <TouchableOpacity
-            style={styles.connectButton}
-            onPress={() => {
-              setShowSuggestions(false);
-              router.push('/(tabs)/profile');
-            }}
-          >
-            <Text style={styles.connectButtonText}>Ir a Perfil</Text>
+      {/* Search Bar for Spotify */}
+      <View style={styles.searchRow}>
+        <View style={styles.searchContainer}>
+          <Ionicons name="musical-notes" size={18} color="#1DB954" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Buscar en catálogo de Spotify..."
+            placeholderTextColor={QuadrangularTheme.text.disabled}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onSubmitEditing={searchSpotifyCatalog}
+            returnKeyType="search"
+          />
+          <TouchableOpacity onPress={searchSpotifyCatalog} disabled={loadingSpotifySearch}>
+            {loadingSpotifySearch ? (
+              <ActivityIndicator size="small" color="#1DB954" />
+            ) : (
+              <Ionicons name="search" size={22} color="#1DB954" />
+            )}
           </TouchableOpacity>
         </View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.tabContent}>
-          <Text style={styles.sectionTitle}>Tus Playlists</Text>
-          {spotifyPlaylists.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>No hay playlists</Text>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.tabContent}>
+        {/* Search Results from Spotify */}
+        {spotifySearchResults.length > 0 && (
+          <View style={styles.spotifySection}>
+            <View style={styles.spotifySectionHeader}>
+              <Ionicons name="search" size={16} color="#1DB954" />
+              <Text style={styles.spotifySectionTitle}>Resultados de búsqueda</Text>
             </View>
-          ) : (
-            spotifyPlaylists.map((playlist) => (
+            {spotifySearchResults.map((track) => (
+              <TouchableOpacity
+                key={track.id}
+                style={styles.songItem}
+                onPress={() => handleSpotifyTrackSelect(track)}
+              >
+                <Ionicons name="musical-note" size={22} color="#1DB954" />
+                <View style={styles.songItemInfo}>
+                  <Text style={styles.songItemTitle} numberOfLines={1}>{track.name}</Text>
+                  <Text style={styles.songItemArtist} numberOfLines={1}>
+                    {track.artists.map(a => a.name).join(', ')}
+                  </Text>
+                </View>
+                <Ionicons name="add-circle" size={24} color={currentBlock?.color} />
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {/* Selected Playlist View */}
+        {selectedPlaylist ? (
+          <View style={styles.spotifySection}>
+            <TouchableOpacity 
+              style={styles.playlistBackButton}
+              onPress={() => {
+                setSelectedPlaylist(null);
+                setPlaylistTracks([]);
+              }}
+            >
+              <Ionicons name="arrow-back" size={20} color={QuadrangularTheme.text.primary} />
+              <Text style={styles.playlistBackText}>Volver a playlists</Text>
+            </TouchableOpacity>
+            
+            <Text style={styles.playlistDetailTitle}>{selectedPlaylist.name}</Text>
+            
+            {loadingPlaylistTracks ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color="#1DB954" />
+                <Text style={styles.loadingText}>Cargando canciones...</Text>
+              </View>
+            ) : playlistTracks.length === 0 ? (
+              <Text style={styles.emptyText}>No hay canciones en esta playlist</Text>
+            ) : (
+              playlistTracks.map((track, index) => (
+                <TouchableOpacity
+                  key={track.id || index}
+                  style={styles.songItem}
+                  onPress={() => handleSpotifyTrackSelect(track)}
+                >
+                  <View style={styles.trackNumber}>
+                    <Text style={styles.trackNumberText}>{index + 1}</Text>
+                  </View>
+                  <View style={styles.songItemInfo}>
+                    <Text style={styles.songItemTitle} numberOfLines={1}>{track.name}</Text>
+                    <Text style={styles.songItemArtist} numberOfLines={1}>
+                      {track.artists?.map(a => a.name).join(', ') || 'Artista'}
+                    </Text>
+                  </View>
+                  <Ionicons name="add-circle" size={24} color={currentBlock?.color} />
+                </TouchableOpacity>
+              ))
+            )}
+          </View>
+        ) : (
+          /* Playlists List */
+          <View style={styles.spotifySection}>
+            <View style={styles.spotifySectionHeader}>
+              <Ionicons name="list" size={16} color="#1DB954" />
+              <Text style={styles.spotifySectionTitle}>Tus Playlists</Text>
+            </View>
+            {spotifyPlaylists.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <Ionicons name="disc-outline" size={48} color={QuadrangularTheme.text.disabled} />
+                <Text style={styles.emptyText}>No hay playlists</Text>
+                <Text style={styles.emptySubtext}>Crea playlists en Spotify para verlas aquí</Text>
+              </View>
+            ) : (
+              spotifyPlaylists.map((playlist) => (
+                <TouchableOpacity
+                  key={playlist.id}
+                  style={styles.playlistItem}
+                  onPress={() => loadPlaylistTracks(playlist)}
+                >
+                  <View style={styles.playlistIcon}>
+                    <Ionicons name="musical-notes" size={20} color="#fff" />
+                  </View>
+                  <View style={styles.songItemInfo}>
+                    <Text style={styles.songItemTitle} numberOfLines={1}>{playlist.name}</Text>
+                    <Text style={styles.songItemArtist}>
+                      {playlist.tracks?.total || 0} canciones
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={22} color={QuadrangularTheme.text.secondary} />
+                </TouchableOpacity>
+              ))
+            )}
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
               <View key={playlist.id} style={styles.playlistItem}>
                 <Ionicons name="list" size={24} color="#1DB954" />
                 <View style={styles.songItemInfo}>
