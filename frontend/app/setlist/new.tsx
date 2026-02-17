@@ -439,49 +439,83 @@ export default function SetlistScreen() {
   const renderBlock = (block: SetlistBlock) => (
     <View key={block.type} style={styles.blockContainer}>
       <View style={[styles.blockHeader, { backgroundColor: block.color }]}>
-        <Text style={styles.blockTitle}>{block.title}</Text>
+        <View style={styles.blockHeaderLeft}>
+          <Text style={styles.blockTitle}>{block.title}</Text>
+          {/* Block Key Selector */}
+          <TouchableOpacity
+            style={styles.blockKeyButton}
+            onPress={() => openBlockKeySelector(block.type)}
+          >
+            <Ionicons name="musical-note" size={14} color="#fff" />
+            <Text style={styles.blockKeyText}>
+              {block.blockKey ? getDisplayKey(block.blockKey) : 'Tono'}
+            </Text>
+          </TouchableOpacity>
+        </View>
         <Text style={styles.blockCount}>
           {block.songs.length}/{block.maxSongs}
         </Text>
       </View>
 
       <View style={styles.blockContent}>
-        {block.songs.map((song, index) => (
-          <View key={index} style={styles.songCard}>
-            <View style={styles.songCardHeader}>
-              <Ionicons name="musical-note" size={20} color={block.color} />
-              <View style={styles.songCardInfo}>
-                <Text style={styles.songCardTitle} numberOfLines={1}>
-                  {song.metadata.title}
-                </Text>
-                {song.metadata.artist && (
-                  <Text style={styles.songCardArtist} numberOfLines={1}>
-                    {song.metadata.artist}
+        {block.songs.map((song, index) => {
+          const originalKey = song.metadata?.key;
+          const customKey = song.customKey;
+          const effectiveKey = customKey || block.blockKey || originalKey;
+          
+          return (
+            <View key={index} style={styles.songCard}>
+              <View style={styles.songCardHeader}>
+                <Ionicons name="musical-note" size={20} color={block.color} />
+                <View style={styles.songCardInfo}>
+                  <Text style={styles.songCardTitle} numberOfLines={1}>
+                    {song.metadata?.title || 'Sin título'}
                   </Text>
+                  {song.metadata?.artist && (
+                    <Text style={styles.songCardArtist} numberOfLines={1}>
+                      {song.metadata.artist}
+                    </Text>
+                  )}
+                </View>
+                <TouchableOpacity
+                  style={styles.removeSongButton}
+                  onPress={() => handleRemoveSong(block.type, index)}
+                >
+                  <Ionicons name="close-circle" size={22} color={QuadrangularTheme.error} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.songMetadata}>
+                {/* Key display with custom key option */}
+                <TouchableOpacity
+                  style={[styles.metadataBadge, { backgroundColor: customKey ? QuadrangularTheme.purple : block.color }]}
+                  onPress={() => openSongKeySelector(block.type, index)}
+                >
+                  <Text style={[styles.metadataText, { color: '#fff' }]}>
+                    {customKey 
+                      ? `🎵 ${getDisplayKey(customKey)}`
+                      : effectiveKey 
+                        ? getDisplayKey(effectiveKey)
+                        : 'Tono'}
+                  </Text>
+                </TouchableOpacity>
+                
+                {/* Show original key if different */}
+                {originalKey && customKey && originalKey !== customKey && (
+                  <View style={[styles.metadataBadge, { backgroundColor: QuadrangularTheme.background.card }]}>
+                    <Text style={styles.metadataText}>Original: {originalKey}</Text>
+                  </View>
+                )}
+                
+                {song.metadata?.bpm && (
+                  <View style={styles.metadataBadge}>
+                    <Text style={styles.metadataText}>{song.metadata.bpm} BPM</Text>
+                  </View>
                 )}
               </View>
-              <TouchableOpacity
-                style={styles.removeSongButton}
-                onPress={() => handleRemoveSong(block.type, index)}
-              >
-                <Ionicons name="close-circle" size={22} color={QuadrangularTheme.error} />
-              </TouchableOpacity>
             </View>
-
-            <View style={styles.songMetadata}>
-              {song.metadata.key && (
-                <View style={[styles.metadataBadge, { backgroundColor: block.color }]}>
-                  <Text style={[styles.metadataText, { color: '#fff' }]}>{song.metadata.key}</Text>
-                </View>
-              )}
-              {song.metadata.bpm && (
-                <View style={styles.metadataBadge}>
-                  <Text style={styles.metadataText}>{song.metadata.bpm} BPM</Text>
-                </View>
-              )}
-            </View>
-          </View>
-        ))}
+          );
+        })}
 
         {block.songs.length < block.maxSongs && (
           <TouchableOpacity
