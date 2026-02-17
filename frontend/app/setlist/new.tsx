@@ -293,11 +293,16 @@ export default function SetlistScreen() {
   const handleSelectSong = (song: Song) => {
     if (!currentBlock) return;
 
+    const setlistSong: SetlistSong = {
+      ...song,
+      customKey: null, // No custom key initially
+    };
+
     const updatedBlocks = blocks.map((block) => {
       if (block.type === currentBlock.type && block.songs.length < block.maxSongs) {
         return {
           ...block,
-          songs: [...block.songs, song],
+          songs: [...block.songs, setlistSong],
         };
       }
       return block;
