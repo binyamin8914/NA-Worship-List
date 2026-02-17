@@ -1042,8 +1042,9 @@ export default function SetlistScreen() {
           <View style={{ width: 40 }} />
         </View>
 
-        {/* Tab Buttons - Fixed Row */}
+        {/* Tab Buttons - Dynamic based on connection status */}
         <View style={styles.tabsRow}>
+          {/* IA Tab - Always shown */}
           <TouchableOpacity
             style={[styles.tabBtn, activeTab === 'ia' && styles.tabBtnActive]}
             onPress={() => setActiveTab('ia')}
@@ -1052,14 +1053,7 @@ export default function SetlistScreen() {
             <Text style={[styles.tabBtnText, activeTab === 'ia' && styles.tabBtnTextActive]}>IA</Text>
           </TouchableOpacity>
           
-          <TouchableOpacity
-            style={[styles.tabBtn, activeTab === 'youtube' && styles.tabBtnActive]}
-            onPress={() => setActiveTab('youtube')}
-          >
-            <Ionicons name="play-circle" size={16} color={activeTab === 'youtube' ? '#fff' : QuadrangularTheme.text.secondary} />
-            <Text style={[styles.tabBtnText, activeTab === 'youtube' && styles.tabBtnTextActive]}>YouTube</Text>
-          </TouchableOpacity>
-          
+          {/* Biblioteca Tab - Always shown */}
           <TouchableOpacity
             style={[styles.tabBtn, activeTab === 'biblioteca' && styles.tabBtnActive]}
             onPress={() => setActiveTab('biblioteca')}
@@ -1068,20 +1062,22 @@ export default function SetlistScreen() {
             <Text style={[styles.tabBtnText, activeTab === 'biblioteca' && styles.tabBtnTextActive]}>Biblioteca</Text>
           </TouchableOpacity>
           
-          <TouchableOpacity
-            style={[styles.tabBtn, activeTab === 'spotify' && styles.tabBtnActive]}
-            onPress={() => setActiveTab('spotify')}
-          >
-            <Ionicons name="musical-notes" size={16} color={activeTab === 'spotify' ? '#fff' : QuadrangularTheme.text.secondary} />
-            <Text style={[styles.tabBtnText, activeTab === 'spotify' && styles.tabBtnTextActive]}>Spotify</Text>
-          </TouchableOpacity>
+          {/* Spotify Tab - Only shown if connected */}
+          {spotifyConnected && (
+            <TouchableOpacity
+              style={[styles.tabBtn, activeTab === 'spotify' && styles.tabBtnActive, { backgroundColor: activeTab === 'spotify' ? '#1DB954' : QuadrangularTheme.background.card }]}
+              onPress={() => setActiveTab('spotify')}
+            >
+              <Ionicons name="logo-spotify" size={16} color={activeTab === 'spotify' ? '#fff' : '#1DB954'} />
+              <Text style={[styles.tabBtnText, activeTab === 'spotify' && styles.tabBtnTextActive]}>Spotify</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Tab Content - Takes remaining space */}
         <View style={styles.tabContentWrapper}>
           {activeTab === 'ia' && renderAITab()}
           {activeTab === 'biblioteca' && renderLibraryTab()}
-          {activeTab === 'youtube' && renderYouTubeTab()}
           {activeTab === 'spotify' && renderSpotifyTab()}
         </View>
       </View>
