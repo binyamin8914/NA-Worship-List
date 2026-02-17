@@ -1024,22 +1024,6 @@ export default function SetlistScreen() {
       </ScrollView>
     </View>
   );
-              <View key={playlist.id} style={styles.playlistItem}>
-                <Ionicons name="list" size={24} color="#1DB954" />
-                <View style={styles.songItemInfo}>
-                  <Text style={styles.songItemTitle} numberOfLines={1}>{playlist.name}</Text>
-                  <Text style={styles.songItemArtist} numberOfLines={1}>
-                    {playlist.tracks?.total || 0} canciones
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={24} color={QuadrangularTheme.text.secondary} />
-              </View>
-            ))
-          )}
-        </ScrollView>
-      )}
-    </View>
-  );
 
   const renderSuggestionsModal = () => (
     <Modal
