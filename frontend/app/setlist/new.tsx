@@ -50,7 +50,7 @@ interface SpotifyTrack {
   external_urls: { spotify: string };
 }
 
-type SuggestionTab = 'ia' | 'spotify' | 'biblioteca' | 'busqueda';
+type SuggestionTab = 'biblioteca' | 'spotify';
 
 // Spotify track interface
 interface SpotifyTrack {
@@ -193,14 +193,13 @@ export default function SetlistScreen() {
   const handleAddSong = async (block: SetlistBlock) => {
     setCurrentBlock(block);
     setShowSuggestions(true);
-    setActiveTab('ia');
+    setActiveTab('biblioteca');
     setSearchQuery('');
     setAiSuggestions([]);
     setAiMessage('');
     loadLibrarySongs(block);
     checkSpotifyStatus();
-    // Auto-load AI suggestions
-    loadAISuggestions(block);
+    // Don't auto-load AI suggestions - user will click button instead
   };
 
   const loadAISuggestions = async (block: SetlistBlock) => {
@@ -810,37 +809,156 @@ export default function SetlistScreen() {
   };
 
   const renderLibraryTab = () => (
-    <ScrollView contentContainerStyle={styles.tabContent}>
-      {loadingSuggestions ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={QuadrangularTheme.purple} />
-          <Text style={styles.loadingText}>Cargando biblioteca...</Text>
-        </View>
-      ) : librarySongs.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Ionicons name="library-outline" size={48} color={QuadrangularTheme.text.disabled} />
-          <Text style={styles.emptyText}>Biblioteca vacía</Text>
-          <Text style={styles.emptySubtext}>Importa canciones desde YouTube</Text>
-        </View>
-      ) : (
-        librarySongs.map((song, index) => (
-          <TouchableOpacity
-            key={index}
-            style={styles.songItem}
-            onPress={() => handleSelectSong(song)}
-          >
-            <Ionicons name="musical-note" size={24} color={currentBlock?.color} />
-            <View style={styles.songItemInfo}>
-              <Text style={styles.songItemTitle} numberOfLines={1}>{song.metadata.title}</Text>
-              <Text style={styles.songItemArtist} numberOfLines={1}>
-                {song.metadata.artist || 'Artista desconocido'}
-              </Text>
-            </View>
-            <Ionicons name="add-circle" size={28} color={currentBlock?.color} />
+    <View style={styles.tabContentContainer}>
+      {/* Search bar with AI suggestion button */}
+      <View style={styles.searchRow}>
+        <View style={styles.searchContainer}>
+          <Ionicons name="library" size={20} color={QuadrangularTheme.purple} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Buscar en biblioteca..."
+            placeholderTextColor={QuadrangularTheme.text.disabled}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
+          />
+          <TouchableOpacity onPress={() => {/* search handled by filter below */}}>
+            <Ionicons name="search" size={22} color={QuadrangularTheme.purple} />
           </TouchableOpacity>
-        ))
-      )}
-    </ScrollView>
+        </View>
+        
+        {/* AI Suggest Button */}
+        <TouchableOpacity
+          style={[styles.aiSuggestButton, { backgroundColor: currentBlock?.color || QuadrangularTheme.purple }]}
+          onPress={() => currentBlock && loadAISuggestions(currentBlock)}
+          disabled={loadingAI}
+        >
+          {loadingAI ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Ionicons name="sparkles" size={20} color="#fff" />
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {/* Motivational message */}
+      <Text style={styles.motivationalText}>
+        💡 Mientras más canciones agregues, mejores sugerencias te dará la IA
+      </Text>
+
+      <ScrollView contentContainerStyle={styles.tabContent}>
+        {/* AI Suggestions Section */}
+        {aiSuggestions.length > 0 && (
+          <View style={styles.aiSuggestionsSection}>
+            <View style={styles.aiSectionHeader}>
+              <Ionicons name="sparkles" size={16} color={QuadrangularTheme.purple} />
+              <Text style={styles.aiSectionTitle}>Sugerencias IA</Text>
+            </View>
+            {aiMessage && (
+              <Text style={styles.aiSectionMessage}>{aiMessage}</Text>
+            )}
+            {aiSuggestions.map((song) => {
+              const isAlreadyInSetlist = blocks.some(b => 
+                b.songs.some(s => s.id === song.id)
+              );
+              
+              return (
+                <TouchableOpacity
+                  key={song.id}
+                  style={[styles.songItem, styles.aiSongItemHighlight]}
+                  onPress={() => handleSelectSong(song)}
+                  disabled={isAlreadyInSetlist}
+                >
+                  <Ionicons 
+                    name={isAlreadyInSetlist ? "checkmark-circle" : "sparkles"} 
+                    size={24} 
+                    color={isAlreadyInSetlist ? QuadrangularTheme.text.disabled : QuadrangularTheme.purple} 
+                  />
+                  <View style={styles.songItemInfo}>
+                    <Text style={[styles.songItemTitle, isAlreadyInSetlist && styles.disabledText]} numberOfLines={1}>
+                      {song.metadata.title}
+                    </Text>
+                    <Text style={[styles.songItemArtist, isAlreadyInSetlist && styles.disabledText]} numberOfLines={1}>
+                      {song.metadata.artist || 'Artista desconocido'}
+                    </Text>
+                  </View>
+                  <Ionicons 
+                    name={isAlreadyInSetlist ? "checkmark-circle" : "add-circle"} 
+                    size={28} 
+                    color={isAlreadyInSetlist ? QuadrangularTheme.text.disabled : currentBlock?.color} 
+                  />
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Library Songs Section */}
+        {loadingSuggestions ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={QuadrangularTheme.purple} />
+            <Text style={styles.loadingText}>Cargando biblioteca...</Text>
+          </View>
+        ) : (
+          <>
+            {librarySongs.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <Ionicons name="library-outline" size={48} color={QuadrangularTheme.text.disabled} />
+                <Text style={styles.emptyText}>Biblioteca vacía</Text>
+                <Text style={styles.emptySubtext}>Importa canciones desde YouTube o Spotify</Text>
+              </View>
+            ) : (
+              <>
+                {aiSuggestions.length > 0 && (
+                  <View style={styles.sectionDivider}>
+                    <Text style={styles.sectionTitle}>Todas las canciones</Text>
+                  </View>
+                )}
+                {librarySongs
+                  .filter(song => 
+                    searchQuery.trim() === '' || 
+                    song.metadata.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    (song.metadata.artist && song.metadata.artist.toLowerCase().includes(searchQuery.toLowerCase()))
+                  )
+                  .map((song, index) => {
+                    const isAlreadyInSetlist = blocks.some(b => 
+                      b.songs.some(s => s.id === song.id)
+                    );
+                    
+                    return (
+                      <TouchableOpacity
+                        key={index}
+                        style={styles.songItem}
+                        onPress={() => handleSelectSong(song)}
+                        disabled={isAlreadyInSetlist}
+                      >
+                        <Ionicons 
+                          name={isAlreadyInSetlist ? "checkmark-circle" : "musical-note"} 
+                          size={24} 
+                          color={isAlreadyInSetlist ? QuadrangularTheme.text.disabled : currentBlock?.color} 
+                        />
+                        <View style={styles.songItemInfo}>
+                          <Text style={[styles.songItemTitle, isAlreadyInSetlist && styles.disabledText]} numberOfLines={1}>
+                            {song.metadata.title}
+                          </Text>
+                          <Text style={[styles.songItemArtist, isAlreadyInSetlist && styles.disabledText]} numberOfLines={1}>
+                            {song.metadata.artist || 'Artista desconocido'}
+                          </Text>
+                        </View>
+                        <Ionicons 
+                          name={isAlreadyInSetlist ? "checkmark-circle" : "add-circle"} 
+                          size={28} 
+                          color={isAlreadyInSetlist ? QuadrangularTheme.text.disabled : currentBlock?.color} 
+                        />
+                      </TouchableOpacity>
+                    );
+                  })}
+              </>
+            )}
+          </>
+        )}
+      </ScrollView>
+    </View>
   );
 
   const renderYouTubeTab = () => (
@@ -1266,15 +1384,6 @@ export default function SetlistScreen() {
 
         {/* Tab Buttons - Dynamic based on connection status */}
         <View style={styles.tabsRow}>
-          {/* IA Tab - Always shown */}
-          <TouchableOpacity
-            style={[styles.tabBtn, activeTab === 'ia' && styles.tabBtnActive]}
-            onPress={() => setActiveTab('ia')}
-          >
-            <Ionicons name="sparkles" size={16} color={activeTab === 'ia' ? '#fff' : QuadrangularTheme.text.secondary} />
-            <Text style={[styles.tabBtnText, activeTab === 'ia' && styles.tabBtnTextActive]}>IA</Text>
-          </TouchableOpacity>
-          
           {/* Biblioteca Tab - Always shown */}
           <TouchableOpacity
             style={[styles.tabBtn, activeTab === 'biblioteca' && styles.tabBtnActive]}
@@ -1294,23 +1403,12 @@ export default function SetlistScreen() {
               <Text style={[styles.tabBtnText, activeTab === 'spotify' && styles.tabBtnTextActive]}>Spotify</Text>
             </TouchableOpacity>
           )}
-          
-          {/* Búsqueda Tab - Always shown */}
-          <TouchableOpacity
-            style={[styles.tabBtn, activeTab === 'busqueda' && styles.tabBtnActive]}
-            onPress={() => setActiveTab('busqueda')}
-          >
-            <Ionicons name="search" size={16} color={activeTab === 'busqueda' ? '#fff' : QuadrangularTheme.text.secondary} />
-            <Text style={[styles.tabBtnText, activeTab === 'busqueda' && styles.tabBtnTextActive]}>Buscar Tema</Text>
-          </TouchableOpacity>
         </View>
 
         {/* Tab Content - Takes remaining space */}
         <View style={styles.tabContentWrapper}>
-          {activeTab === 'ia' && renderAITab()}
           {activeTab === 'biblioteca' && renderLibraryTab()}
           {activeTab === 'spotify' && renderSpotifyTab()}
-          {activeTab === 'busqueda' && renderThemeSearchTab()}
         </View>
       </View>
     </Modal>
@@ -1718,6 +1816,24 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  motivationalText: {
+    fontSize: 12,
+    color: QuadrangularTheme.text.secondary,
+    fontStyle: 'italic',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    textAlign: 'center',
+  },
+  sectionDivider: {
+    marginTop: 16,
+    marginBottom: 12,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: QuadrangularTheme.background.card,
+  },
+  disabledText: {
+    color: QuadrangularTheme.text.disabled,
   },
   // AI Suggestions Section
   aiSuggestionsSection: {
