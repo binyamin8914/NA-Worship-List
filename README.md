@@ -21,11 +21,16 @@ Una aplicación móvil para líderes de alabanza que ayuda a crear listas de can
 ## 📖 Documentación
 
 ### 🎯 Para empezar a probar la app (LÉELO PRIMERO)
-**👉 [GUIA_DE_PRUEBAS.md](GUIA_DE_PRUEBAS.md)** - Guía completa en español que explica:
-- Qué tecnología se usa
-- Qué instalar y cómo configurar
-- Cómo probar con Expo Go en tu teléfono
-- Solución de problemas comunes
+1. **[CHECKLIST_SETUP.md](CHECKLIST_SETUP.md)** ✅ - Lista de verificación paso a paso para configurar todo
+2. **[GUIA_DE_PRUEBAS.md](GUIA_DE_PRUEBAS.md)** 📚 - Guía completa en español:
+   - Qué tecnología se usa (React Native + Expo, NO Flutter/Django)
+   - Qué instalar y cómo configurar
+   - Cómo probar con Expo Go en tu teléfono
+   - Solución de problemas comunes
+3. **[REFERENCIA_RAPIDA.md](REFERENCIA_RAPIDA.md)** ⚡ - Comandos esenciales para el día a día
+
+### 🏗️ Arquitectura y diagramas
+- **[ARQUITECTURA.md](ARQUITECTURA.md)** - Diagramas visuales del sistema y flujos de trabajo
 
 ### 📋 Documentación de cambios recientes
 - **[LEEME_PRIMERO.md](LEEME_PRIMERO.md)** - Resumen de cambios recientes
