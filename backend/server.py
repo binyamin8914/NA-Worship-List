@@ -416,9 +416,14 @@ async def import_playlist_from_youtube(
             
             # Pre-fetch existing URLs to avoid repeated database queries
             existing_urls_query = db.collection('songs').where('user_id', '==', user['uid']).stream()
-            existing_urls = {doc.to_dict()['metadata']['youtube_url'] for doc in existing_urls_query if 'metadata' in doc.to_dict() and 'youtube_url' in doc.to_dict()['metadata']}
+            existing_urls = set()
+            for doc in existing_urls_query:
+                doc_dict = doc.to_dict()
+                if 'metadata' in doc_dict and 'youtube_url' in doc_dict['metadata']:
+                    existing_urls.add(doc_dict['metadata']['youtube_url'])
             
-            for entry in playlist_info['entries'][:request.max_songs]:
+            # Note: playlistend in ydl_opts already limits to max_songs
+            for entry in playlist_info['entries']:
                 try:
                     video_id = entry.get('id')
                     if not video_id:

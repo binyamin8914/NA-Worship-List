@@ -16,7 +16,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient, Song } from '../../lib/api';
-import { getSongTags, filterSongsByQuery } from '../../lib/utils';
+import { getSongTags, filterSongsByQuery, parseTagsString } from '../../lib/utils';
 import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
 
 type ImportTab = 'song' | 'playlist';
@@ -201,13 +201,6 @@ export default function LibraryScreen() {
     setShowDetailModal(true);
   };
 
-  const parseTags = (tagsString: string): string[] => {
-    return tagsString
-      .split(',')
-      .map(tag => tag.trim())
-      .filter(tag => tag.length > 0);
-  };
-
   const handleSaveDetails = async () => {
     if (!selectedSong) return;
 
@@ -226,7 +219,7 @@ export default function LibraryScreen() {
         } = {};
         
         // Parse tags from comma-separated string
-        const tagsArray = parseTags(editedTags);
+        const tagsArray = parseTagsString(editedTags);
         if (tagsArray.length > 0) {
           updates.tags = tagsArray;
         }
@@ -653,9 +646,9 @@ export default function LibraryScreen() {
                             key={index}
                             style={styles.suggestedTagBadge}
                             onPress={() => {
-                              const currentTags = parseTags(editedTags);
+                              const currentTags = parseTagsString(editedTags);
                               if (!currentTags.includes(tag)) {
-                                setEditedTags(currentTags.concat(tag).join(', '));
+                                setEditedTags(editedTags ? `${editedTags}, ${tag}` : tag);
                               }
                             }}
                           >
