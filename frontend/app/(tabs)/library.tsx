@@ -196,7 +196,7 @@ export default function LibraryScreen() {
     );
   };
 
-  const handleSongPress = (song: Song) => {
+  const handleOpenSongDetails = (song: Song) => {
     setSelectedSong(song);
     setEditedTags((song.metadata.tags || []).join(', '));
     setEditedBpm(song.metadata.bpm?.toString() || '');
@@ -204,6 +204,13 @@ export default function LibraryScreen() {
     setEditedMood(song.metadata.mood || '');
     setEditedTheme(song.metadata.theme || '');
     setShowDetailModal(true);
+  };
+
+  const parseTags = (tagsString: string): string[] => {
+    return tagsString
+      .split(',')
+      .map(tag => tag.trim())
+      .filter(tag => tag.length > 0);
   };
 
   const handleSaveDetails = async () => {
@@ -215,13 +222,16 @@ export default function LibraryScreen() {
       if (token) {
         apiClient.setToken(token);
         
-        const updates: any = {};
+        const updates: {
+          tags?: string[];
+          bpm?: number;
+          key?: string;
+          mood?: string;
+          theme?: string;
+        } = {};
         
         // Parse tags from comma-separated string
-        const tagsArray = editedTags
-          .split(',')
-          .map(tag => tag.trim())
-          .filter(tag => tag.length > 0);
+        const tagsArray = parseTags(editedTags);
         if (tagsArray.length > 0) {
           updates.tags = tagsArray;
         }
@@ -376,7 +386,7 @@ export default function LibraryScreen() {
       <View style={styles.songCard}>
         <TouchableOpacity
           style={styles.songCardContent}
-          onPress={() => handleSongPress(item)}
+          onPress={() => handleOpenSongDetails(item)}
         >
           <View style={styles.songHeader}>
             <Ionicons
@@ -648,7 +658,7 @@ export default function LibraryScreen() {
                             key={index}
                             style={styles.suggestedTagBadge}
                             onPress={() => {
-                              const currentTags = editedTags.split(',').map(t => t.trim()).filter(t => t);
+                              const currentTags = parseTags(editedTags);
                               if (!currentTags.includes(tag)) {
                                 setEditedTags(currentTags.concat(tag).join(', '));
                               }
