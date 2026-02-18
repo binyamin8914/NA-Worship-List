@@ -142,17 +142,23 @@ export default function SetlistDetailScreen() {
         const customKey = song.customKey;
         const effectiveKey = customKey || block.blockKey || originalKey;
         const isCustom = customKey && customKey !== originalKey;
+        const hasKeyMismatch = customKey && blockKey && customKey !== blockKey;
         
         songsHTML += `
           <div style="padding: 14px 16px; border-bottom: ${index < block.songs.length - 1 ? '1px solid #eee' : 'none'}; display: flex; align-items: flex-start;">
             <div style="min-width: 28px; height: 28px; background: ${color}; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 12px; margin-right: 12px;">${index + 1}</div>
             <div style="flex: 1;">
+              ${hasKeyMismatch ? `
+                <div style="background: #FFF3E0; border-left: 4px solid #FF6B35; padding: 6px 10px; margin-bottom: 8px; font-size: 11px; color: #FF6B35; font-weight: 600;">
+                  ⚠️ TONO DIFERENTE AL BLOQUE: ${getDisplayKey(customKey)}
+                </div>
+              ` : ''}
               <div style="font-weight: 600; font-size: 14px; margin-bottom: 2px;">${song.metadata?.title || 'Sin título'}</div>
               <div style="color: #666; font-size: 12px; margin-bottom: 6px;">${song.metadata?.artist || 'Artista desconocido'}</div>
               <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 ${effectiveKey ? `
-                  <span style="background: ${isCustom ? '#6B46C1' : color}; color: white; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;">
-                    ${isCustom ? '🎵 ' : ''}${getDisplayKey(effectiveKey)}
+                  <span style="background: ${hasKeyMismatch ? '#FF6B35' : (isCustom ? '#6B46C1' : color)}; color: white; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;">
+                    ${(hasKeyMismatch || isCustom) ? '🎵 ' : ''}${getDisplayKey(effectiveKey)}
                   </span>
                 ` : ''}
                 ${isCustom && originalKey ? `<span style="background: #eee; color: #666; padding: 3px 8px; border-radius: 4px; font-size: 10px;">Original: ${originalKey}</span>` : ''}
@@ -337,6 +343,8 @@ export default function SetlistDetailScreen() {
           const customKey = song.customKey;
           const effectiveKey = customKey || block.blockKey || originalKey;
           const isCustom = customKey && customKey !== originalKey;
+          // Alert when song has custom key different from block key
+          const hasKeyMismatch = customKey && block.blockKey && customKey !== block.blockKey;
           
           return (
             <View key={index} style={styles.songItem}>
@@ -344,6 +352,14 @@ export default function SetlistDetailScreen() {
                 <Text style={styles.songNumberText}>{index + 1}</Text>
               </View>
               <View style={styles.songInfo}>
+                {hasKeyMismatch && (
+                  <View style={styles.keyMismatchAlert}>
+                    <Ionicons name="warning" size={16} color="#FF6B35" />
+                    <Text style={styles.keyMismatchText}>
+                      ⚠️ Tono diferente al bloque: {getDisplayKey(customKey)}
+                    </Text>
+                  </View>
+                )}
                 <Text style={styles.songTitle} numberOfLines={1}>
                   {song.metadata?.title || 'Sin título'}
                 </Text>
@@ -352,9 +368,11 @@ export default function SetlistDetailScreen() {
                 </Text>
                 <View style={styles.songMeta}>
                   {effectiveKey && (
-                    <View style={[styles.metaBadge, { backgroundColor: isCustom ? QuadrangularTheme.purple : color }]}>
+                    <View style={[styles.metaBadge, { 
+                      backgroundColor: hasKeyMismatch ? '#FF6B35' : (isCustom ? QuadrangularTheme.purple : color) 
+                    }]}>
                       <Text style={styles.metaBadgeText}>
-                        {isCustom ? '🎵 ' : ''}{getDisplayKey(effectiveKey)}
+                        {(hasKeyMismatch || isCustom) ? '🎵 ' : ''}{getDisplayKey(effectiveKey)}
                       </Text>
                     </View>
                   )}
@@ -588,6 +606,21 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#fff',
     fontWeight: '600',
+  },
+  keyMismatchAlert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF3E0',
+    padding: 8,
+    borderRadius: 6,
+    marginBottom: 6,
+    gap: 6,
+  },
+  keyMismatchText: {
+    fontSize: 11,
+    color: '#FF6B35',
+    fontWeight: '600',
+    flex: 1,
   },
   exportButton: {
     flexDirection: 'row',
