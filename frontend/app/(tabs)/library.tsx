@@ -19,7 +19,8 @@ import { apiClient, Song } from '../../lib/api';
 import { getSongTags, filterSongsByQuery, parseTagsString } from '../../lib/utils';
 import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
 
-type ImportTab = 'song' | 'playlist';
+type ImportTab = 'individual' | 'bulk';
+type BulkImportMode = 'add_only' | 'link';
 
 export default function LibraryScreen() {
   const [songs, setSongs] = useState<Song[]>([]);
@@ -31,15 +32,20 @@ export default function LibraryScreen() {
   
   // Import modal state
   const [showImportModal, setShowImportModal] = useState(false);
-  const [activeTab, setActiveTab] = useState<ImportTab>('song');
+  const [activeTab, setActiveTab] = useState<ImportTab>('individual');
   
-  // Single song import state
+  // Queue-based import state (Tab A)
   const [youtubeUrl, setYoutubeUrl] = useState('');
+  const [urlQueue, setUrlQueue] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
   
-  // Playlist import state
+  // Bulk/Playlist import state (Tab B)
   const [playlistUrl, setPlaylistUrl] = useState('');
-  const [maxSongs, setMaxSongs] = useState('50');
+  const [bulkMode, setBulkMode] = useState<BulkImportMode>('add_only');
+  
+  // Playlist sync state
+  const [hasLinkedPlaylist, setHasLinkedPlaylist] = useState(false);
+  const [syncUpdates, setSyncUpdates] = useState<number>(0);
   
   // Song detail modal state
   const [showDetailModal, setShowDetailModal] = useState(false);
@@ -75,7 +81,48 @@ export default function LibraryScreen() {
 
   useEffect(() => {
     loadSongs();
+    checkPlaylistStatus();
   }, []);
+
+  const checkPlaylistStatus = async () => {
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const linkedResponse = await apiClient.getLinkedPlaylist();
+        if (linkedResponse.linked_playlist) {
+          setHasLinkedPlaylist(true);
+          const syncResponse = await apiClient.checkPlaylistSync();
+          if (syncResponse.count > 0) {
+            setSyncUpdates(syncResponse.count);
+          }
+        }
+      }
+    } catch (error) {
+      // No linked playlist or error checking - that's ok
+    }
+  };
+
+  const handleSyncPlaylist = async () => {
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        const linkedResponse = await apiClient.getLinkedPlaylist();
+        if (linkedResponse.linked_playlist) {
+          setImporting(true);
+          await apiClient.linkPlaylist(linkedResponse.linked_playlist.url, true);
+          Alert.alert('Éxito', `Se importaron ${syncUpdates} nuevas canciones`);
+          setSyncUpdates(0);
+          loadSongs();
+        }
+      }
+    } catch (error: any) {
+      Alert.alert('Error', error.message);
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -133,27 +180,120 @@ export default function LibraryScreen() {
     }
   };
 
+  const handleAddToQueue = () => {
+    if (!youtubeUrl) {
+      Alert.alert('Error', 'Por favor ingresa una URL de YouTube');
+      return;
+    }
+    if (urlQueue.includes(youtubeUrl)) {
+      Alert.alert('Error', 'Esta URL ya está en la cola');
+      return;
+    }
+    setUrlQueue([...urlQueue, youtubeUrl]);
+    setYoutubeUrl('');
+  };
+
+  const handleRemoveFromQueue = (index: number) => {
+    setUrlQueue(urlQueue.filter((_, i) => i !== index));
+  };
+
+  const handleConfirmImport = async () => {
+    if (urlQueue.length === 0) {
+      Alert.alert('Error', 'No hay URLs en la cola');
+      return;
+    }
+
+    setImporting(true);
+
+    try {
+      const token = await getIdToken();
+      if (token) {
+        apiClient.setToken(token);
+        
+        const response = await apiClient.importBatch(urlQueue);
+        const successCount = response.imported || 0;
+        const failCount = response.failed || 0;
+        
+        let message = `Se importaron ${successCount} canciones exitosamente`;
+        if (failCount > 0) {
+          message += `\n${failCount} canciones no pudieron ser importadas`;
+        }
+        
+        Alert.alert('Importación Completada', message);
+        setUrlQueue([]);
+        setShowImportModal(false);
+        loadSongs();
+      }
+    } catch (error: any) {
+      Alert.alert('Error al Importar', error.message || 'Error importando canciones');
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const handleImportPlaylist = async () => {
     if (!playlistUrl) {
       Alert.alert('Error', 'Por favor ingresa una URL de playlist de YouTube');
       return;
     }
 
-    const maxSongsNum = parseInt(maxSongs) || 50;
-    if (maxSongsNum < 1 || maxSongsNum > 100) {
-      Alert.alert('Error', 'El número máximo de canciones debe estar entre 1 y 100');
-      return;
+    if (bulkMode === 'link' && hasLinkedPlaylist) {
+      // Fetch current linked playlist to show in warning
+      try {
+        const token = await getIdToken();
+        if (token) {
+          apiClient.setToken(token);
+          const linkedResponse = await apiClient.getLinkedPlaylist();
+          const currentPlaylist = linkedResponse.linked_playlist;
+          
+          Alert.alert(
+            'Advertencia',
+            `Ya tienes una playlist vinculada:\n"${currentPlaylist?.name || 'Playlist actual'}"\n\nSi vinculas esta nueva playlist, perderás la sincronización automática con la anterior. ¿Deseas continuar?`,
+            [
+              { text: 'Cancelar', style: 'cancel' },
+              {
+                text: 'Continuar',
+                style: 'destructive',
+                onPress: () => executeBulkImport(),
+              },
+            ]
+          );
+        }
+      } catch (error) {
+        // If we can't fetch, show generic warning
+        Alert.alert(
+          'Advertencia',
+          'Ya tienes una playlist vinculada. Si vinculas esta nueva, perderás la sincronización automática con la anterior. ¿Deseas continuar?',
+          [
+            { text: 'Cancelar', style: 'cancel' },
+            {
+              text: 'Continuar',
+              style: 'destructive',
+              onPress: () => executeBulkImport(),
+            },
+          ]
+        );
+      }
+    } else {
+      executeBulkImport();
     }
+  };
 
+  const executeBulkImport = async () => {
     setImporting(true);
     try {
       const token = await getIdToken();
       if (token) {
         apiClient.setToken(token);
-        const response = await apiClient.importPlaylist(playlistUrl, maxSongsNum);
+        const shouldLink = bulkMode === 'link';
+        const response = await apiClient.linkPlaylist(playlistUrl, shouldLink);
+        
+        if (shouldLink) {
+          setHasLinkedPlaylist(true);
+        }
+        
         Alert.alert('Éxito', response.message || 'Playlist importada exitosamente');
         setPlaylistUrl('');
-        setMaxSongs('50');
         setShowImportModal(false);
         loadSongs();
       }
@@ -277,8 +417,8 @@ export default function LibraryScreen() {
     setSongForSetlist(null);
   };
 
-  // Render function for song import tab
-  const renderSongTab = () => (
+  // Render function for individual/queue import tab
+  const renderIndividualTab = () => (
     <View style={styles.tabPane}>
       <Text style={styles.tabDescription}>
         Pega el enlace de YouTube de la canción que deseas agregar a tu biblioteca
@@ -293,33 +433,67 @@ export default function LibraryScreen() {
           onChangeText={setYoutubeUrl}
           autoCapitalize="none"
           autoCorrect={false}
+          editable={!importing}
         />
       </View>
       <TouchableOpacity
-        style={[styles.importButton, (importing || !youtubeUrl) && styles.buttonDisabled]}
-        onPress={handleImportSong}
-        disabled={importing || !youtubeUrl}
+        style={[styles.addToQueueButton, (!youtubeUrl || importing) && styles.buttonDisabled]}
+        onPress={handleAddToQueue}
+        disabled={!youtubeUrl || importing}
       >
-        {importing ? (
-          <ActivityIndicator color="#fff" size="small" />
-        ) : (
-          <>
-            <Ionicons name="add" size={24} color="#fff" />
-            <Text style={styles.importButtonText}>Importar Canción</Text>
-          </>
-        )}
+        <Ionicons name="add-circle-outline" size={24} color={QuadrangularTheme.purple} />
+        <Text style={styles.addToQueueButtonText}>Agregar a Cola</Text>
       </TouchableOpacity>
+
+      {/* Queue Display */}
+      {urlQueue.length > 0 && (
+        <View style={styles.queueContainer}>
+          <Text style={styles.queueTitle}>Cola de Importación ({urlQueue.length})</Text>
+          {urlQueue.map((url, index) => (
+            <View key={index} style={styles.queueItem}>
+              <Text style={styles.queueItemText} numberOfLines={1}>
+                {index + 1}. {url}
+              </Text>
+              <TouchableOpacity
+                onPress={() => handleRemoveFromQueue(index)}
+                disabled={importing}
+              >
+                <Ionicons name="close-circle" size={24} color={QuadrangularTheme.error} />
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {/* Confirm Import Button */}
+      {urlQueue.length > 0 && (
+        <TouchableOpacity
+          style={[styles.importButton, importing && styles.buttonDisabled]}
+          onPress={handleConfirmImport}
+          disabled={importing}
+        >
+          {importing ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <>
+              <Ionicons name="checkmark-circle" size={24} color="#fff" />
+              <Text style={styles.importButtonText}>Confirmar Importación</Text>
+            </>
+          )}
+        </TouchableOpacity>
+      )}
+
       <Text style={styles.helpText}>
-        💡 La IA extraerá automáticamente el BPM y tono de la canción
+        💡 Agrega múltiples URLs a la cola antes de importar
       </Text>
     </View>
   );
 
-  // Render function for playlist import tab
-  const renderPlaylistTab = () => (
+  // Render function for bulk/playlist import tab
+  const renderBulkTab = () => (
     <View style={styles.tabPane}>
       <Text style={styles.tabDescription}>
-        Pega el enlace de una playlist de YouTube para importar múltiples canciones
+        Importa todas las canciones de una playlist de YouTube
       </Text>
       <View style={styles.inputContainer}>
         <Ionicons name="list" size={20} color="#ff0000" style={styles.inputIcon} />
@@ -331,19 +505,43 @@ export default function LibraryScreen() {
           onChangeText={setPlaylistUrl}
           autoCapitalize="none"
           autoCorrect={false}
+          editable={!importing}
         />
       </View>
-      <View style={styles.inputContainer}>
-        <Ionicons name="musical-notes" size={20} color={QuadrangularTheme.purple} style={styles.inputIcon} />
-        <TextInput
-          style={styles.input}
-          placeholder="Número máximo de canciones (1-100)"
-          placeholderTextColor={QuadrangularTheme.text.disabled}
-          value={maxSongs}
-          onChangeText={setMaxSongs}
-          keyboardType="number-pad"
-        />
+
+      {/* Mode Selection */}
+      <View style={styles.modeSelectionContainer}>
+        <Text style={styles.modeLabel}>Modo de Importación:</Text>
+        
+        <TouchableOpacity
+          style={styles.radioOption}
+          onPress={() => setBulkMode('add_only')}
+          disabled={importing}
+        >
+          <View style={styles.radioCircle}>
+            {bulkMode === 'add_only' && <View style={styles.radioSelected} />}
+          </View>
+          <View style={styles.radioTextContainer}>
+            <Text style={styles.radioText}>Solo agregar canciones</Text>
+            <Text style={styles.radioSubtext}>Importa las canciones sin vincular la playlist</Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.radioOption}
+          onPress={() => setBulkMode('link')}
+          disabled={importing}
+        >
+          <View style={styles.radioCircle}>
+            {bulkMode === 'link' && <View style={styles.radioSelected} />}
+          </View>
+          <View style={styles.radioTextContainer}>
+            <Text style={styles.radioText}>Vincular Playlist</Text>
+            <Text style={styles.radioSubtext}>Sincroniza automáticamente nuevas canciones</Text>
+          </View>
+        </TouchableOpacity>
       </View>
+
       <TouchableOpacity
         style={[styles.importButton, (importing || !playlistUrl) && styles.buttonDisabled]}
         onPress={handleImportPlaylist}
@@ -359,7 +557,7 @@ export default function LibraryScreen() {
         )}
       </TouchableOpacity>
       <Text style={styles.helpText}>
-        💡 Se procesarán hasta {maxSongs || '50'} canciones de la playlist
+        💡 {bulkMode === 'link' ? 'Recibirás notificaciones de nuevas canciones' : 'Las canciones se agregarán a tu biblioteca'}
       </Text>
     </View>
   );
@@ -492,17 +690,33 @@ export default function LibraryScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Header with Add Button */}
+      {/* Header with Title */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Mi Biblioteca</Text>
-        <TouchableOpacity
-          style={styles.addButton}
-          onPress={() => setShowImportModal(true)}
-        >
-          <Ionicons name="add" size={24} color="#fff" />
-          <Text style={styles.addButtonText}>Agregar</Text>
-        </TouchableOpacity>
       </View>
+
+      {/* Sync Banner */}
+      {syncUpdates > 0 && (
+        <View style={styles.syncBanner}>
+          <View style={styles.syncBannerContent}>
+            <Ionicons name="sync" size={20} color={QuadrangularTheme.purple} />
+            <Text style={styles.syncBannerText}>
+              Hay {syncUpdates} canciones nuevas en tu playlist vinculada
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.syncButton}
+            onPress={handleSyncPlaylist}
+            disabled={importing}
+          >
+            {importing ? (
+              <ActivityIndicator color="#fff" size="small" />
+            ) : (
+              <Text style={styles.syncButtonText}>Sincronizar Ahora</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Search Bar */}
       <View style={styles.searchBarContainer}>
@@ -520,6 +734,17 @@ export default function LibraryScreen() {
             <Ionicons name="close-circle" size={20} color={QuadrangularTheme.text.secondary} />
           </TouchableOpacity>
         )}
+      </View>
+
+      {/* Add Songs Button */}
+      <View style={styles.addSongsButtonContainer}>
+        <TouchableOpacity
+          style={styles.addSongsButton}
+          onPress={() => setShowImportModal(true)}
+        >
+          <Ionicons name="add-circle" size={24} color="#fff" />
+          <Text style={styles.addSongsButtonText}>Agregar nuevas canciones</Text>
+        </TouchableOpacity>
       </View>
 
       {filteredSongs.length === 0 ? (
@@ -566,38 +791,38 @@ export default function LibraryScreen() {
           {/* Tabs */}
           <View style={styles.tabsContainer}>
             <TouchableOpacity
-              style={[styles.tab, activeTab === 'song' && styles.tabActive]}
-              onPress={() => setActiveTab('song')}
+              style={[styles.tab, activeTab === 'individual' && styles.tabActive]}
+              onPress={() => setActiveTab('individual')}
             >
               <Ionicons
                 name="musical-note"
                 size={20}
-                color={activeTab === 'song' ? QuadrangularTheme.purple : QuadrangularTheme.text.secondary}
+                color={activeTab === 'individual' ? QuadrangularTheme.purple : QuadrangularTheme.text.secondary}
               />
-              <Text style={[styles.tabText, activeTab === 'song' && styles.tabTextActive]}>
-                Canción
+              <Text style={[styles.tabText, activeTab === 'individual' && styles.tabTextActive]}>
+                Cola de URLs
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.tab, activeTab === 'playlist' && styles.tabActive]}
-              onPress={() => setActiveTab('playlist')}
+              style={[styles.tab, activeTab === 'bulk' && styles.tabActive]}
+              onPress={() => setActiveTab('bulk')}
             >
               <Ionicons
                 name="list"
                 size={20}
-                color={activeTab === 'playlist' ? QuadrangularTheme.purple : QuadrangularTheme.text.secondary}
+                color={activeTab === 'bulk' ? QuadrangularTheme.purple : QuadrangularTheme.text.secondary}
               />
-              <Text style={[styles.tabText, activeTab === 'playlist' && styles.tabTextActive]}>
-                Playlist
+              <Text style={[styles.tabText, activeTab === 'bulk' && styles.tabTextActive]}>
+                Carga Masiva
               </Text>
             </TouchableOpacity>
           </View>
 
           {/* Tab Content */}
           <ScrollView style={styles.tabContent}>
-            {activeTab === 'song' && renderSongTab()}
-            {activeTab === 'playlist' && renderPlaylistTab()}
+            {activeTab === 'individual' && renderIndividualTab()}
+            {activeTab === 'bulk' && renderBulkTab()}
           </ScrollView>
         </View>
       </Modal>
@@ -799,7 +1024,7 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
     backgroundColor: QuadrangularTheme.background.secondary,
@@ -810,6 +1035,54 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
     color: QuadrangularTheme.text.primary,
+  },
+  syncBanner: {
+    backgroundColor: QuadrangularTheme.purple + '20',
+    borderBottomWidth: 1,
+    borderBottomColor: QuadrangularTheme.purple + '40',
+    padding: 12,
+  },
+  syncBannerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    gap: 8,
+  },
+  syncBannerText: {
+    flex: 1,
+    fontSize: 14,
+    color: QuadrangularTheme.text.primary,
+    fontWeight: '500',
+  },
+  syncButton: {
+    backgroundColor: QuadrangularTheme.purple,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  syncButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  addSongsButtonContainer: {
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
+  addSongsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: QuadrangularTheme.purple,
+    paddingVertical: 14,
+    borderRadius: 12,
+    gap: 8,
+  },
+  addSongsButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#fff',
   },
   addButton: {
     flexDirection: 'row',
@@ -1224,5 +1497,95 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: QuadrangularTheme.text.primary,
+  },
+  addToQueueButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: QuadrangularTheme.background.secondary,
+    borderWidth: 2,
+    borderColor: QuadrangularTheme.purple,
+    paddingVertical: 14,
+    borderRadius: 12,
+    gap: 8,
+    marginBottom: 16,
+  },
+  addToQueueButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: QuadrangularTheme.purple,
+  },
+  queueContainer: {
+    backgroundColor: QuadrangularTheme.background.secondary,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+  queueTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
+    marginBottom: 12,
+  },
+  queueItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.background.card,
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 8,
+    gap: 8,
+  },
+  queueItemText: {
+    flex: 1,
+    fontSize: 13,
+    color: QuadrangularTheme.text.primary,
+  },
+  modeSelectionContainer: {
+    marginBottom: 20,
+  },
+  modeLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
+    marginBottom: 12,
+  },
+  radioOption: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: QuadrangularTheme.background.secondary,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 12,
+    gap: 12,
+  },
+  radioCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: QuadrangularTheme.purple,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  radioSelected: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: QuadrangularTheme.purple,
+  },
+  radioTextContainer: {
+    flex: 1,
+  },
+  radioText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
+    marginBottom: 4,
+  },
+  radioSubtext: {
+    fontSize: 13,
+    color: QuadrangularTheme.text.secondary,
   },
 });
