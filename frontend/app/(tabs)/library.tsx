@@ -89,9 +89,11 @@ export default function LibraryScreen() {
       const token = await getIdToken();
       if (token) {
         apiClient.setToken(token);
+        // API returns { linked_playlist: { url, name, ... } } or { linked_playlist: null }
         const linkedResponse = await apiClient.getLinkedPlaylist();
         if (linkedResponse.linked_playlist) {
           setHasLinkedPlaylist(true);
+          // API returns { count, new_songs: [...] }
           const syncResponse = await apiClient.checkPlaylistSync();
           if (syncResponse.count > 0) {
             setSyncUpdates(syncResponse.count);
@@ -108,6 +110,7 @@ export default function LibraryScreen() {
       const token = await getIdToken();
       if (token) {
         apiClient.setToken(token);
+        // Fetch current linked playlist to re-sync
         const linkedResponse = await apiClient.getLinkedPlaylist();
         if (linkedResponse.linked_playlist) {
           setImporting(true);
