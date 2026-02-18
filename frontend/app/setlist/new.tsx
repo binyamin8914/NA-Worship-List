@@ -999,7 +999,7 @@ export default function SetlistScreen() {
           ) : (
             <>
               <Ionicons name="sparkles" size={18} color="#fff" />
-              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600', marginLeft: 4 }}>IA</Text>
+              <Text style={styles.aiSuggestButtonText}>IA</Text>
             </>
           )}
         </TouchableOpacity>
@@ -2126,6 +2126,12 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  aiSuggestButtonText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 4,
   },
   motivationalText: {
     fontSize: 12,
