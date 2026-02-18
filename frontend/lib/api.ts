@@ -64,6 +64,35 @@ export class ApiClient {
     });
   }
 
+  async importBatch(urls: string[]) {
+    return this.request('/songs/import-batch', {
+      method: 'POST',
+      body: JSON.stringify(urls),
+    });
+  }
+
+  // Playlist linking methods
+  async linkPlaylist(playlistUrl: string, linkPlaylist: boolean) {
+    return this.request('/playlists/link', {
+      method: 'POST',
+      body: JSON.stringify({ playlist_url: playlistUrl, link_playlist: linkPlaylist }),
+    });
+  }
+
+  async getLinkedPlaylist() {
+    return this.request('/playlists/linked');
+  }
+
+  async unlinkPlaylist() {
+    return this.request('/playlists/unlink', {
+      method: 'DELETE',
+    });
+  }
+
+  async checkPlaylistSync() {
+    return this.request('/playlists/check-sync');
+  }
+
   async getSongs(): Promise<{ songs: Song[] }> {
     return this.request('/songs');
   }
