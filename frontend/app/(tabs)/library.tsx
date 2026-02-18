@@ -16,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient, Song } from '../../lib/api';
+import { getSongTags, filterSongsByQuery } from '../../lib/utils';
 import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
 
 type ImportTab = 'song' | 'playlist';
@@ -101,13 +102,7 @@ export default function LibraryScreen() {
     } catch (error: any) {
       console.error('Search error:', error);
       // Fallback to local filtering if API fails
-      const lowerQuery = query.toLowerCase();
-      const filtered = songs.filter(song => 
-        song.metadata.title.toLowerCase().includes(lowerQuery) ||
-        song.metadata.artist?.toLowerCase().includes(lowerQuery) ||
-        song.metadata.tags?.some(tag => tag.toLowerCase().includes(lowerQuery)) ||
-        song.metadata.suggested_tags?.some(tag => tag.toLowerCase().includes(lowerQuery))
-      );
+      const filtered = filterSongsByQuery(songs, query);
       setFilteredSongs(filtered);
     } finally {
       setSearching(false);

@@ -142,7 +142,7 @@ export default function SetlistDetailScreen() {
         const customKey = song.customKey;
         const effectiveKey = customKey || block.blockKey || originalKey;
         const isCustom = customKey && customKey !== originalKey;
-        const hasKeyMismatch = customKey && blockKey && customKey !== blockKey;
+        const hasKeyMismatch = customKey && block.blockKey && customKey !== block.blockKey;
         
         songsHTML += `
           <div style="padding: 14px 16px; border-bottom: ${index < block.songs.length - 1 ? '1px solid #eee' : 'none'}; display: flex; align-items: flex-start;">

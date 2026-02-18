@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient, Song } from '../../lib/api';
+import { getSongTags, filterSongsByQuery } from '../../lib/utils';
 
 // List of musical keys for selection
 const MUSICAL_KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -1078,20 +1079,7 @@ export default function SetlistScreen() {
                     <Text style={styles.sectionTitle}>Todas las canciones</Text>
                   </View>
                 )}
-                {librarySongs
-                  .filter(song => {
-                    if (searchQuery.trim() === '') return true;
-                    const query = searchQuery.toLowerCase();
-                    const title = song.metadata.title.toLowerCase();
-                    const artist = song.metadata.artist?.toLowerCase() || '';
-                    const tags = song.metadata.tags || [];
-                    const suggestedTags = song.metadata.suggested_tags || [];
-                    const allTags = [...tags, ...suggestedTags].map(tag => tag.toLowerCase());
-                    
-                    return title.includes(query) || 
-                           artist.includes(query) || 
-                           allTags.some(tag => tag.includes(query));
-                  })
+                {filterSongsByQuery(librarySongs, searchQuery)
                   .map((song, index) => {
                     const isAlreadyInSetlist = blocks.some(b => 
                       b.songs.some(s => s.id === song.id)

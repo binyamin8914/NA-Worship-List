@@ -364,7 +364,31 @@ async def import_playlist_from_youtube(
     request: YouTubePlaylistImportRequest,
     user: Dict[str, Any] = Depends(verify_firebase_token)
 ):
-    """Import multiple songs from a YouTube playlist"""
+    """
+    Import multiple songs from a YouTube playlist
+    
+    Args:
+        request: YouTubePlaylistImportRequest containing:
+            - playlist_url: Full YouTube playlist URL
+            - max_songs: Maximum number of songs to import (default: 50)
+        user: Authenticated user information from Firebase token
+    
+    Returns:
+        Dict containing:
+            - success: Boolean indicating overall success
+            - imported: Number of successfully imported songs
+            - failed: Number of songs that failed to import
+            - songs: List of imported song objects with id and title
+            - message: Human-readable success message
+    
+    Raises:
+        HTTPException: 400 if playlist URL is invalid, 500 for other errors
+    
+    Note:
+        - Skips songs that are already in the user's library
+        - Continues importing even if individual songs fail
+        - Each song is analyzed with AI for metadata and tags
+    """
     try:
         # Extract playlist ID from URL
         playlist_match = re.search(r'[?&]list=([^&]+)', request.playlist_url)
@@ -390,6 +414,10 @@ async def import_playlist_from_youtube(
             if not playlist_info or 'entries' not in playlist_info:
                 raise HTTPException(status_code=400, detail="No se pudieron obtener los videos de la playlist")
             
+            # Pre-fetch existing URLs to avoid repeated database queries
+            existing_urls_query = db.collection('songs').where('user_id', '==', user['uid']).stream()
+            existing_urls = {doc.to_dict()['metadata']['youtube_url'] for doc in existing_urls_query if 'metadata' in doc.to_dict() and 'youtube_url' in doc.to_dict()['metadata']}
+            
             for entry in playlist_info['entries'][:request.max_songs]:
                 try:
                     video_id = entry.get('id')
@@ -398,9 +426,8 @@ async def import_playlist_from_youtube(
                     
                     video_url = f"https://www.youtube.com/watch?v={video_id}"
                     
-                    # Check if song already exists
-                    existing = db.collection('songs').where('user_id', '==', user['uid']).where('metadata.youtube_url', '==', video_url).limit(1).stream()
-                    if list(existing):
+                    # Check if song already exists (using pre-fetched set)
+                    if video_url in existing_urls:
                         continue  # Skip if already imported
                     
                     # Fetch metadata
