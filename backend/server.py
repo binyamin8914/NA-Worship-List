@@ -23,9 +23,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 from datetime import timedelta
 import secrets
 
-# Import services
-from spotify_service import SpotifyService
-from youtube_service import YouTubeMusicService
+# Import services removed - focusing on local repertoire only
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -63,6 +61,9 @@ class SongMetadata(BaseModel):
     lyrics: Optional[str] = None
     description: Optional[str] = None
     embedding: Optional[List[float]] = None
+    # Tags system: AI-suggested tags with manual override priority
+    tags: Optional[List[str]] = None  # User-edited tags (priority over AI)
+    suggested_tags: Optional[List[str]] = None  # AI-suggested tags
 
 class Song(BaseModel):
     id: Optional[str] = None
@@ -74,11 +75,29 @@ class Song(BaseModel):
 class YouTubeImportRequest(BaseModel):
     youtube_url: str
 
+class YouTubePlaylistImportRequest(BaseModel):
+    playlist_url: str
+    max_songs: Optional[int] = 50  # Limit to avoid too many imports
+
+class PlaylistLinkRequest(BaseModel):
+    playlist_url: str
+    link_playlist: bool = False  # If True, link for sync; if False, just import songs
+
+class LinkedPlaylist(BaseModel):
+    id: Optional[str] = None
+    user_id: str
+    playlist_id: str  # YouTube playlist ID
+    playlist_url: str
+    playlist_title: Optional[str] = None
+    last_synced: Optional[datetime] = None
+    created_at: Optional[datetime] = None
+
 class SongUpdateRequest(BaseModel):
     bpm: Optional[int] = None
     key: Optional[str] = None
     mood: Optional[str] = None
     theme: Optional[str] = None
+    tags: Optional[List[str]] = None  # Manual tag editing
 
 class ThemeSearchRequest(BaseModel):
     theme: str
@@ -178,6 +197,10 @@ async def analyze_song_with_ai(title: str, lyrics: str, description: str) -> Dic
         # Combine available text
         text_content = f"Title: {title}\n\nLyrics:\n{lyrics}\n\nDescription:\n{description}"
         
+        # Base tags for the congregational repertoire
+        base_tags = ["Adoración", "Alabanza", "Espíritu Santo", "Santidad", "Fidelidad", 
+                     "Cena del Señor", "Gratitud", "Fortaleza", "Arrepentimiento"]
+        
         prompt = f"""Analiza esta canción de adoración y proporciona la siguiente información en formato JSON:
 
 {text_content}
@@ -188,8 +211,11 @@ Proporciona tu análisis como un objeto JSON con estos campos:
 - mood: "Fast/High-Energy" o "Slow/Intimate"
 - theme: tema teológico conciso en español (ej: "La santidad de Dios", "Gracia y redención", "Adoración")
 - theme_keywords: lista de 3-5 palabras clave teológicas en español
+- tags: lista de 2-4 etiquetas de esta lista base que mejor apliquen a la canción: {', '.join(base_tags)}
 
-IMPORTANTE: El campo "theme" DEBE estar en ESPAÑOL.
+IMPORTANTE: 
+- El campo "theme" DEBE estar en ESPAÑOL.
+- Las "tags" DEBEN ser exactamente de la lista proporcionada arriba.
 Responde ÚNICAMENTE con JSON válido, sin otro texto."""
         
         message = UserMessage(text=prompt)
@@ -207,7 +233,8 @@ Responde ÚNICAMENTE con JSON válido, sin otro texto."""
                 'key': 'C',
                 'mood': 'Slow/Intimate',
                 'theme': 'Worship',
-                'theme_keywords': ['worship', 'praise', 'adoration']
+                'theme_keywords': ['worship', 'praise', 'adoration'],
+                'tags': ['Adoración', 'Alabanza']
             }
     except Exception as e:
         logger.error(f"AI analysis failed: {e}")
@@ -216,7 +243,8 @@ Responde ÚNICAMENTE con JSON válido, sin otro texto."""
             'key': 'C',
             'mood': 'Slow/Intimate',
             'theme': 'Worship',
-            'theme_keywords': ['worship']
+            'theme_keywords': ['worship'],
+            'tags': ['Adoración']
         }
 
 async def generate_embedding(text: str) -> List[float]:
@@ -316,7 +344,9 @@ async def import_song_from_youtube(
             theme=analysis.get('theme'),
             lyrics=lyrics,
             description=metadata['description'],
-            embedding=embedding
+            embedding=embedding,
+            suggested_tags=analysis.get('tags', ['Adoración']),  # AI-suggested tags
+            tags=None  # User tags start as None, will be set by manual editing
         )
         
         song = Song(
@@ -340,6 +370,269 @@ async def import_song_from_youtube(
         
     except Exception as e:
         logger.error(f"Import failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/songs/import-batch")
+async def import_songs_batch(
+    urls: List[str],
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """
+    Import multiple songs from YouTube URLs in batch
+    
+    Args:
+        urls: List of YouTube URLs to import
+        user: Authenticated user
+    
+    Returns:
+        Results with imported songs and any failures
+    """
+    try:
+        imported_songs = []
+        failed_songs = []
+        
+        # Pre-fetch existing URLs to avoid duplicates
+        existing_urls_query = db.collection('songs').where('user_id', '==', user['uid']).stream()
+        existing_urls = set()
+        for doc in existing_urls_query:
+            doc_dict = doc.to_dict()
+            if 'metadata' in doc_dict and 'youtube_url' in doc_dict['metadata']:
+                existing_urls.add(doc_dict['metadata']['youtube_url'])
+        
+        for url in urls:
+            try:
+                # Skip if already imported
+                if url in existing_urls:
+                    failed_songs.append({
+                        'url': url,
+                        'error': 'Ya importada'
+                    })
+                    continue
+                
+                # Extract video ID
+                video_id = extract_video_id(url)
+                
+                # Fetch metadata
+                metadata = await fetch_youtube_metadata(video_id)
+                
+                # Fetch captions
+                lyrics = await fetch_youtube_captions(video_id)
+                
+                # Analyze with AI
+                analysis = await analyze_song_with_ai(
+                    metadata['title'],
+                    lyrics,
+                    metadata['description']
+                )
+                
+                # Generate embedding
+                embedding_text = f"{metadata['title']} {lyrics} {metadata['description']} {analysis.get('theme', '')}"
+                embedding = await generate_embedding(embedding_text)
+                
+                # Create song object
+                song_metadata = SongMetadata(
+                    title=metadata['title'],
+                    artist=metadata['artist'],
+                    youtube_url=url,
+                    bpm=analysis.get('bpm'),
+                    key=analysis.get('key'),
+                    mood=analysis.get('mood'),
+                    theme=analysis.get('theme'),
+                    lyrics=lyrics,
+                    description=metadata['description'],
+                    embedding=embedding,
+                    suggested_tags=analysis.get('tags', ['Adoración']),
+                    tags=None
+                )
+                
+                song = Song(
+                    user_id=user['uid'],
+                    metadata=song_metadata,
+                    created_at=datetime.now(),
+                    updated_at=datetime.now()
+                )
+                
+                # Save to Firestore
+                song_ref = db.collection('songs').document()
+                song_dict = song.model_dump()
+                song_dict['id'] = song_ref.id
+                song_ref.set(song_dict)
+                
+                imported_songs.append({
+                    'id': song_ref.id,
+                    'title': metadata['title'],
+                    'url': url
+                })
+                
+                # Add to existing URLs set
+                existing_urls.add(url)
+                
+            except Exception as e:
+                logger.error(f"Failed to import {url}: {e}")
+                failed_songs.append({
+                    'url': url,
+                    'error': str(e)
+                })
+        
+        return {
+            "success": True,
+            "imported": len(imported_songs),
+            "failed": len(failed_songs),
+            "songs": imported_songs,
+            "failures": failed_songs,
+            "message": f"Se importaron {len(imported_songs)} canciones exitosamente."
+        }
+        
+    except Exception as e:
+        logger.error(f"Batch import failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/songs/import-playlist")
+async def import_playlist_from_youtube(
+    request: YouTubePlaylistImportRequest,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """
+    Import multiple songs from a YouTube playlist
+    
+    Args:
+        request: YouTubePlaylistImportRequest containing:
+            - playlist_url: Full YouTube playlist URL
+            - max_songs: Maximum number of songs to import (default: 50)
+        user: Authenticated user information from Firebase token
+    
+    Returns:
+        Dict containing:
+            - success: Boolean indicating overall success
+            - imported: Number of successfully imported songs
+            - failed: Number of songs that failed to import
+            - songs: List of imported song objects with id and title
+            - message: Human-readable success message
+    
+    Raises:
+        HTTPException: 400 if playlist URL is invalid, 500 for other errors
+    
+    Note:
+        - Skips songs that are already in the user's library
+        - Continues importing even if individual songs fail
+        - Each song is analyzed with AI for metadata and tags
+    """
+    try:
+        # Extract playlist ID from URL
+        playlist_match = re.search(r'[?&]list=([^&]+)', request.playlist_url)
+        if not playlist_match:
+            raise HTTPException(status_code=400, detail="URL de playlist inválida")
+        
+        playlist_id = playlist_match.group(1)
+        
+        # Use yt-dlp to get playlist videos
+        ydl_opts = {
+            'quiet': True,
+            'no_warnings': True,
+            'extract_flat': True,
+            'playlistend': request.max_songs
+        }
+        
+        imported_songs = []
+        failed_songs = []
+        
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            playlist_info = ydl.extract_info(request.playlist_url, download=False)
+            
+            if not playlist_info or 'entries' not in playlist_info:
+                raise HTTPException(status_code=400, detail="No se pudieron obtener los videos de la playlist")
+            
+            # Pre-fetch existing URLs to avoid repeated database queries
+            existing_urls_query = db.collection('songs').where('user_id', '==', user['uid']).stream()
+            existing_urls = set()
+            for doc in existing_urls_query:
+                doc_dict = doc.to_dict()
+                if 'metadata' in doc_dict and 'youtube_url' in doc_dict['metadata']:
+                    existing_urls.add(doc_dict['metadata']['youtube_url'])
+            
+            # Note: playlistend in ydl_opts already limits to max_songs
+            for entry in playlist_info['entries']:
+                try:
+                    video_id = entry.get('id')
+                    if not video_id:
+                        continue
+                    
+                    video_url = f"https://www.youtube.com/watch?v={video_id}"
+                    
+                    # Check if song already exists (using pre-fetched set)
+                    if video_url in existing_urls:
+                        continue  # Skip if already imported
+                    
+                    # Fetch metadata
+                    metadata = await fetch_youtube_metadata(video_id)
+                    
+                    # Fetch captions
+                    lyrics = await fetch_youtube_captions(video_id)
+                    
+                    # Analyze with AI
+                    analysis = await analyze_song_with_ai(
+                        metadata['title'],
+                        lyrics,
+                        metadata['description']
+                    )
+                    
+                    # Generate embedding
+                    embedding_text = f"{metadata['title']} {lyrics} {metadata['description']} {analysis.get('theme', '')}"
+                    embedding = await generate_embedding(embedding_text)
+                    
+                    # Create song object
+                    song_metadata = SongMetadata(
+                        title=metadata['title'],
+                        artist=metadata['artist'],
+                        youtube_url=video_url,
+                        bpm=analysis.get('bpm'),
+                        key=analysis.get('key'),
+                        mood=analysis.get('mood'),
+                        theme=analysis.get('theme'),
+                        lyrics=lyrics,
+                        description=metadata['description'],
+                        embedding=embedding,
+                        suggested_tags=analysis.get('tags', ['Adoración']),
+                        tags=None
+                    )
+                    
+                    song = Song(
+                        user_id=user['uid'],
+                        metadata=song_metadata,
+                        created_at=datetime.now(),
+                        updated_at=datetime.now()
+                    )
+                    
+                    # Save to Firestore
+                    song_ref = db.collection('songs').document()
+                    song_dict = song.model_dump()
+                    song_dict['id'] = song_ref.id
+                    song_ref.set(song_dict)
+                    
+                    imported_songs.append({
+                        'id': song_ref.id,
+                        'title': metadata['title']
+                    })
+                    
+                except Exception as e:
+                    logger.error(f"Failed to import song {entry.get('title', 'Unknown')}: {e}")
+                    failed_songs.append({
+                        'title': entry.get('title', 'Unknown'),
+                        'error': str(e)
+                    })
+        
+        return {
+            "success": True,
+            "imported": len(imported_songs),
+            "failed": len(failed_songs),
+            "songs": imported_songs,
+            "message": f"Se importaron {len(imported_songs)} canciones exitosamente."
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Playlist import failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.get("/songs")
@@ -407,6 +700,9 @@ async def update_song(
             update_data['metadata.mood'] = updates.mood
         if updates.theme is not None:
             update_data['metadata.theme'] = updates.theme
+        if updates.tags is not None:
+            # Manual tag editing - takes priority over AI suggestions
+            update_data['metadata.tags'] = updates.tags
         
         update_data['updated_at'] = datetime.now()
         
@@ -481,6 +777,43 @@ async def search_songs_by_theme(
     except Exception as e:
         logger.error(f"Search failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/songs/search-text")
+async def search_songs_by_text(
+    q: str,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """Search songs by name, artist, or tags (text-based search)"""
+    try:
+        # Get all user songs
+        songs_ref = db.collection('songs').where('user_id', '==', user['uid'])
+        songs = [doc.to_dict() for doc in songs_ref.stream()]
+        
+        if not songs or not q:
+            return {"songs": songs if not q else []}
+        
+        # Filter songs by query - search in title, artist, and tags
+        query_lower = q.lower()
+        filtered_songs = []
+        
+        for song in songs:
+            metadata = song.get('metadata', {})
+            title = metadata.get('title', '').lower()
+            artist = metadata.get('artist', '').lower()
+            
+            # Get tags - prefer manual tags over AI suggestions
+            tags = metadata.get('tags') or metadata.get('suggested_tags', [])
+            tags_str = ' '.join(tags).lower() if tags else ''
+            
+            # Search in title, artist, and tags
+            if query_lower in title or query_lower in artist or query_lower in tags_str:
+                filtered_songs.append(song)
+        
+        return {"songs": filtered_songs}
+    except Exception as e:
+        logger.error(f"Text search failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @api_router.post("/songs/suggest")
 async def suggest_similar_songs(
@@ -557,258 +890,9 @@ async def suggest_similar_songs(
 # SPOTIFY INTEGRATION ENDPOINTS
 # ============================================================================
 
-@api_router.get("/auth/spotify/login")
-async def spotify_login(user: Dict[str, Any] = Depends(verify_firebase_token)):
-    """Generate Spotify OAuth authorization URL"""
-    try:
-        state = user['uid']
-        auth_url = SpotifyService.get_authorization_url(state)
-        return {"auth_url": auth_url}
-    except Exception as e:
-        logger.error(f"Spotify login failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-@api_router.get("/auth/spotify/callback")
-async def spotify_callback(code: str, state: str):
-    """Handle Spotify OAuth callback"""
-    try:
-        tokens = SpotifyService.exchange_code_for_token(code)
-        user_token_ref = db.collection('user_tokens').document(state)
-        user_token_ref.set({
-            'spotify_access_token': tokens['access_token'],
-            'spotify_refresh_token': tokens['refresh_token'],
-            'spotify_expires_at': datetime.now() + timedelta(seconds=tokens['expires_in']),
-            'updated_at': datetime.now()
-        })
-        return {"success": True, "message": "Spotify conectado"}
-    except Exception as e:
-        logger.error(f"Spotify callback failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-@api_router.get("/spotify/status")
-async def get_spotify_status(user: Dict[str, Any] = Depends(verify_firebase_token)):
-    """Check if user has Spotify connected"""
-    try:
-        token_doc = db.collection('user_tokens').document(user['uid']).get()
-        if not token_doc.exists:
-            return {"connected": False}
-        token_data = token_doc.to_dict()
-        has_spotify = 'spotify_access_token' in token_data
-        return {"connected": has_spotify}
-    except Exception:
-        return {"connected": False}
-
-@api_router.get("/spotify/playlists")
-async def get_spotify_playlists(user: Dict[str, Any] = Depends(verify_firebase_token)):
-    """Get user's Spotify playlists"""
-    try:
-        token_doc = db.collection('user_tokens').document(user['uid']).get()
-        if not token_doc.exists:
-            raise HTTPException(status_code=404, detail="Spotify no conectado")
-        token_data = token_doc.to_dict()
-        access_token = token_data.get('spotify_access_token')
-        playlists = SpotifyService.get_user_playlists(access_token)
-        return {"playlists": playlists}
-    except Exception as e:
-        logger.error(f"Get playlists failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-@api_router.get("/spotify/playlist/{playlist_id}/tracks")
-async def get_spotify_playlist_tracks(playlist_id: str, user: Dict[str, Any] = Depends(verify_firebase_token)):
-    """Get tracks from a Spotify playlist"""
-    try:
-        token_doc = db.collection('user_tokens').document(user['uid']).get()
-        if not token_doc.exists:
-            raise HTTPException(status_code=404, detail="Spotify no conectado")
-        token_data = token_doc.to_dict()
-        access_token = token_data.get('spotify_access_token')
-        tracks = SpotifyService.get_playlist_tracks(access_token, playlist_id)
-        return {"tracks": tracks}
-    except Exception as e:
-        logger.error(f"Get playlist tracks failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-@api_router.get("/spotify/search")
-async def search_spotify(query: str, limit: int = 20, user: Dict[str, Any] = Depends(verify_firebase_token)):
-    """Search for tracks on Spotify"""
-    try:
-        token_doc = db.collection('user_tokens').document(user['uid']).get()
-        if not token_doc.exists:
-            raise HTTPException(status_code=404, detail="Spotify no conectado")
-        token_data = token_doc.to_dict()
-        access_token = token_data.get('spotify_access_token')
-        tracks = SpotifyService.search_tracks(access_token, f"{query} worship", limit)
-        return {"tracks": tracks}
-    except Exception as e:
-        logger.error(f"Spotify search failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-# YouTube Music OAuth Routes
-@api_router.get("/auth/youtube/login")
-async def youtube_login(user: Dict[str, Any] = Depends(verify_firebase_token)):
-    """Generate YouTube OAuth authorization URL"""
-    try:
-        state = user['uid']
-        auth_url = YouTubeMusicService.get_authorization_url(state)
-        return {"auth_url": auth_url}
-    except Exception as e:
-        logger.error(f"YouTube login failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-@api_router.get("/auth/youtube/callback")
-async def youtube_callback(code: str, state: str):
-    """Handle YouTube OAuth callback"""
-    try:
-        tokens = YouTubeMusicService.exchange_code_for_token(code)
-        user_token_ref = db.collection('user_tokens').document(state)
-        
-        # Get existing tokens or create new document
-        existing_doc = user_token_ref.get()
-        if existing_doc.exists:
-            existing_data = existing_doc.to_dict()
-        else:
-            existing_data = {}
-        
-        # Update with YouTube tokens
-        existing_data.update({
-            'youtube_access_token': tokens['access_token'],
-            'youtube_refresh_token': tokens.get('refresh_token'),  # May not always be present
-            'youtube_expires_at': datetime.now() + timedelta(seconds=tokens['expires_in']),
-            'updated_at': datetime.now()
-        })
-        
-        user_token_ref.set(existing_data)
-        return {"success": True, "message": "YouTube Music conectado"}
-    except Exception as e:
-        logger.error(f"YouTube callback failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-@api_router.get("/youtube/status")
-async def get_youtube_status(user: Dict[str, Any] = Depends(verify_firebase_token)):
-    """Check if user has YouTube Music connected"""
-    try:
-        token_doc = db.collection('user_tokens').document(user['uid']).get()
-        if not token_doc.exists:
-            return {"connected": False}
-        token_data = token_doc.to_dict()
-        has_youtube = 'youtube_access_token' in token_data
-        return {"connected": has_youtube}
-    except Exception:
-        return {"connected": False}
-
-@api_router.get("/youtube/playlists")
-async def get_youtube_playlists(user: Dict[str, Any] = Depends(verify_firebase_token)):
-    """Get user's YouTube playlists"""
-    try:
-        token_doc = db.collection('user_tokens').document(user['uid']).get()
-        if not token_doc.exists:
-            raise HTTPException(status_code=404, detail="YouTube Music no conectado")
-        
-        token_data = token_doc.to_dict()
-        access_token = token_data.get('youtube_access_token')
-        
-        if not access_token:
-            raise HTTPException(status_code=404, detail="YouTube Music no conectado")
-        
-        # Check if token is expired and refresh if needed
-        expires_at = token_data.get('youtube_expires_at')
-        if expires_at and expires_at < datetime.now():
-            refresh_token = token_data.get('youtube_refresh_token')
-            if refresh_token:
-                new_tokens = YouTubeMusicService.refresh_access_token(refresh_token)
-                access_token = new_tokens['access_token']
-                # Update tokens in database
-                token_doc.reference.update({
-                    'youtube_access_token': access_token,
-                    'youtube_expires_at': datetime.now() + timedelta(seconds=new_tokens['expires_in'])
-                })
-        
-        result = YouTubeMusicService.get_user_playlists(access_token)
-        playlists = []
-        
-        if 'items' in result:
-            for item in result['items']:
-                playlists.append({
-                    'id': item['id'],
-                    'name': item['snippet']['title'],
-                    'description': item['snippet'].get('description', ''),
-                    'thumbnail': item['snippet']['thumbnails']['default']['url'] if 'thumbnails' in item['snippet'] else None,
-                    'itemCount': item['contentDetails'].get('itemCount', 0)
-                })
-        
-        return {"playlists": playlists}
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Get YouTube playlists failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-@api_router.get("/youtube/playlist/{playlist_id}/tracks")
-async def get_youtube_playlist_tracks(playlist_id: str, user: Dict[str, Any] = Depends(verify_firebase_token)):
-    """Get tracks from a YouTube playlist"""
-    try:
-        token_doc = db.collection('user_tokens').document(user['uid']).get()
-        if not token_doc.exists:
-            raise HTTPException(status_code=404, detail="YouTube Music no conectado")
-        
-        token_data = token_doc.to_dict()
-        access_token = token_data.get('youtube_access_token')
-        
-        result = YouTubeMusicService.get_playlist_items(access_token, playlist_id)
-        tracks = []
-        
-        if 'items' in result:
-            for item in result['items']:
-                snippet = item['snippet']
-                video_id = snippet['resourceId']['videoId']
-                tracks.append({
-                    'id': video_id,
-                    'title': snippet['title'],
-                    'channel': snippet['videoOwnerChannelTitle'],
-                    'thumbnail': snippet['thumbnails']['default']['url'] if 'thumbnails' in snippet else None,
-                    'url': f"https://www.youtube.com/watch?v={video_id}"
-                })
-        
-        return {"tracks": tracks}
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Get YouTube playlist tracks failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-@api_router.get("/youtube/search_auth")
-async def search_youtube_auth(query: str, max_results: int = 20, user: Dict[str, Any] = Depends(verify_firebase_token)):
-    """Search YouTube with OAuth (for authenticated users)"""
-    try:
-        token_doc = db.collection('user_tokens').document(user['uid']).get()
-        if not token_doc.exists:
-            # Fall back to non-authenticated search
-            raise HTTPException(status_code=404, detail="YouTube Music no conectado")
-        
-        token_data = token_doc.to_dict()
-        access_token = token_data.get('youtube_access_token')
-        
-        result = YouTubeMusicService.search_videos(access_token, query, max_results)
-        videos = []
-        
-        if 'items' in result:
-            for item in result['items']:
-                video_id = item['id']['videoId']
-                videos.append({
-                    'id': video_id,
-                    'title': item['snippet']['title'],
-                    'channel': item['snippet']['channelTitle'],
-                    'thumbnail': item['snippet']['thumbnails']['default']['url'] if 'thumbnails' in item['snippet'] else None,
-                    'url': f"https://www.youtube.com/watch?v={video_id}"
-                })
-        
-        return {"videos": videos}
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"YouTube auth search failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
+# ============================================================================
+# YOUTUBE SEARCH (Direct, no OAuth)
+# ============================================================================
 @api_router.get("/youtube/search")
 async def search_youtube(query: str, max_results: int = 20):
     """Search for music on YouTube"""
@@ -828,6 +912,181 @@ async def search_youtube(query: str, max_results: int = 20):
             return {"videos": videos}
     except Exception as e:
         logger.error(f"YouTube search failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ============================================================================
+# PLAYLIST LINKING ENDPOINTS
+# ============================================================================
+
+@api_router.post("/playlists/link")
+async def link_playlist(
+    request: PlaylistLinkRequest,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """
+    Link or import a YouTube playlist
+    
+    Args:
+        request: PlaylistLinkRequest with playlist_url and link_playlist flag
+        user: Authenticated user
+    
+    Returns:
+        Success message and linked playlist info if linking, or import results if just importing
+    """
+    try:
+        # Extract playlist ID from URL
+        playlist_match = re.search(r'[?&]list=([^&]+)', request.playlist_url)
+        if not playlist_match:
+            raise HTTPException(status_code=400, detail="URL de playlist inválida")
+        
+        playlist_id = playlist_match.group(1)
+        
+        # Get playlist info
+        ydl_opts = {
+            'quiet': True,
+            'no_warnings': True,
+            'extract_flat': True,
+            'playlistend': 1  # Just get playlist metadata
+        }
+        
+        playlist_title = None
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            playlist_info = ydl.extract_info(request.playlist_url, download=False)
+            if playlist_info:
+                playlist_title = playlist_info.get('title', 'Unknown Playlist')
+        
+        if request.link_playlist:
+            # Check if user already has a linked playlist
+            existing_link = db.collection('linked_playlists').where('user_id', '==', user['uid']).limit(1).stream()
+            existing_doc = None
+            for doc in existing_link:
+                existing_doc = doc
+                break
+            
+            # Create or update linked playlist
+            linked_playlist = LinkedPlaylist(
+                user_id=user['uid'],
+                playlist_id=playlist_id,
+                playlist_url=request.playlist_url,
+                playlist_title=playlist_title,
+                last_synced=datetime.now(),
+                created_at=datetime.now() if not existing_doc else None
+            )
+            
+            if existing_doc:
+                # Update existing link
+                db.collection('linked_playlists').document(existing_doc.id).update({
+                    'playlist_id': playlist_id,
+                    'playlist_url': request.playlist_url,
+                    'playlist_title': playlist_title,
+                    'last_synced': datetime.now()
+                })
+                link_id = existing_doc.id
+            else:
+                # Create new link
+                link_ref = db.collection('linked_playlists').document()
+                link_dict = linked_playlist.model_dump()
+                link_dict['id'] = link_ref.id
+                link_ref.set(link_dict)
+                link_id = link_ref.id
+            
+            return {
+                "success": True,
+                "linked": True,
+                "playlist_id": link_id,
+                "playlist_title": playlist_title,
+                "message": "Playlist vinculada exitosamente. Se sincronizará automáticamente."
+            }
+        else:
+            # Just import songs without linking
+            return {
+                "success": True,
+                "linked": False,
+                "message": "Canciones importadas sin vincular playlist."
+            }
+            
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Playlist link failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/playlists/linked")
+async def get_linked_playlist(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Get user's linked playlist if any"""
+    try:
+        linked_ref = db.collection('linked_playlists').where('user_id', '==', user['uid']).limit(1).stream()
+        for doc in linked_ref:
+            return {"linked_playlist": doc.to_dict()}
+        return {"linked_playlist": None}
+    except Exception as e:
+        logger.error(f"Get linked playlist failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.delete("/playlists/unlink")
+async def unlink_playlist(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Unlink the user's linked playlist"""
+    try:
+        linked_ref = db.collection('linked_playlists').where('user_id', '==', user['uid']).limit(1).stream()
+        for doc in linked_ref:
+            doc.reference.delete()
+            return {"success": True, "message": "Playlist desvinculada exitosamente"}
+        return {"success": False, "message": "No hay playlist vinculada"}
+    except Exception as e:
+        logger.error(f"Unlink playlist failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/playlists/check-sync")
+async def check_playlist_sync(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """
+    Check if linked playlist has new songs
+    Returns list of new song URLs that aren't in the user's library
+    """
+    try:
+        # Get linked playlist
+        linked_ref = db.collection('linked_playlists').where('user_id', '==', user['uid']).limit(1).stream()
+        linked_playlist = None
+        for doc in linked_ref:
+            linked_playlist = doc.to_dict()
+            break
+        
+        if not linked_playlist:
+            return {"has_updates": False, "new_songs": []}
+        
+        # Get all videos from playlist
+        ydl_opts = {
+            'quiet': True,
+            'no_warnings': True,
+            'extract_flat': True
+        }
+        
+        playlist_videos = []
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            playlist_info = ydl.extract_info(linked_playlist['playlist_url'], download=False)
+            if playlist_info and 'entries' in playlist_info:
+                for entry in playlist_info['entries']:
+                    if entry and entry.get('id'):
+                        playlist_videos.append({
+                            'id': entry.get('id'),
+                            'title': entry.get('title'),
+                            'url': f"https://www.youtube.com/watch?v={entry.get('id')}"
+                        })
+        
+        # Get user's existing songs
+        songs_ref = db.collection('songs').where('user_id', '==', user['uid']).stream()
+        existing_urls = {doc.to_dict()['metadata']['youtube_url'] for doc in songs_ref if 'metadata' in doc.to_dict() and 'youtube_url' in doc.to_dict()['metadata']}
+        
+        # Find new songs
+        new_songs = [video for video in playlist_videos if video['url'] not in existing_urls]
+        
+        return {
+            "has_updates": len(new_songs) > 0,
+            "new_songs": new_songs,
+            "count": len(new_songs)
+        }
+        
+    except Exception as e:
+        logger.error(f"Check sync failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 # ============================================================================

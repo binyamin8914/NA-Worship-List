@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient, Song } from '../../lib/api';
+import { getSongTags, filterSongsByQuery } from '../../lib/utils';
 
 // List of musical keys for selection
 const MUSICAL_KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -972,18 +973,20 @@ export default function SetlistScreen() {
       {/* Search bar with AI suggestion button */}
       <View style={styles.searchRow}>
         <View style={styles.searchContainer}>
-          <Ionicons name="library" size={20} color={QuadrangularTheme.purple} />
+          <Ionicons name="search" size={20} color={QuadrangularTheme.text.secondary} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Buscar en biblioteca..."
+            placeholder="Buscar por nombre, artista o etiquetas..."
             placeholderTextColor={QuadrangularTheme.text.disabled}
             value={searchQuery}
             onChangeText={setSearchQuery}
             returnKeyType="search"
           />
-          <TouchableOpacity onPress={() => {/* search handled by filter below */}}>
-            <Ionicons name="search" size={22} color={QuadrangularTheme.purple} />
-          </TouchableOpacity>
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={20} color={QuadrangularTheme.text.secondary} />
+            </TouchableOpacity>
+          )}
         </View>
         
         {/* AI Suggest Button */}
@@ -995,7 +998,10 @@ export default function SetlistScreen() {
           {loadingAI ? (
             <ActivityIndicator size="small" color="#fff" />
           ) : (
-            <Ionicons name="sparkles" size={20} color="#fff" />
+            <>
+              <Ionicons name="sparkles" size={18} color="#fff" />
+              <Text style={styles.aiSuggestButtonText}>IA</Text>
+            </>
           )}
         </TouchableOpacity>
       </View>
@@ -1073,12 +1079,7 @@ export default function SetlistScreen() {
                     <Text style={styles.sectionTitle}>Todas las canciones</Text>
                   </View>
                 )}
-                {librarySongs
-                  .filter(song => 
-                    searchQuery.trim() === '' || 
-                    song.metadata.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                    (song.metadata.artist && song.metadata.artist.toLowerCase().includes(searchQuery.toLowerCase()))
-                  )
+                {filterSongsByQuery(librarySongs, searchQuery)
                   .map((song, index) => {
                     const isAlreadyInSetlist = blocks.some(b => 
                       b.songs.some(s => s.id === song.id)
@@ -1703,45 +1704,9 @@ export default function SetlistScreen() {
           <View style={{ width: 40 }} />
         </View>
 
-        {/* Tab Buttons - Dynamic based on connection status */}
-        <View style={styles.tabsRow}>
-          {/* Biblioteca Tab - Always shown */}
-          <TouchableOpacity
-            style={[styles.tabBtn, activeTab === 'biblioteca' && styles.tabBtnActive]}
-            onPress={() => setActiveTab('biblioteca')}
-          >
-            <Ionicons name="library" size={16} color={activeTab === 'biblioteca' ? '#fff' : QuadrangularTheme.text.secondary} />
-            <Text style={[styles.tabBtnText, activeTab === 'biblioteca' && styles.tabBtnTextActive]}>Biblioteca</Text>
-          </TouchableOpacity>
-          
-          {/* Spotify Tab - Only shown if connected */}
-          {spotifyConnected && (
-            <TouchableOpacity
-              style={[styles.tabBtn, activeTab === 'spotify' && styles.tabBtnActive, { backgroundColor: activeTab === 'spotify' ? '#1DB954' : QuadrangularTheme.background.card }]}
-              onPress={() => setActiveTab('spotify')}
-            >
-              <Ionicons name="logo-spotify" size={16} color={activeTab === 'spotify' ? '#fff' : '#1DB954'} />
-              <Text style={[styles.tabBtnText, activeTab === 'spotify' && styles.tabBtnTextActive]}>Spotify</Text>
-            </TouchableOpacity>
-          )}
-          
-          {/* YouTube Music Tab - Only shown if connected */}
-          {youtubeMusicConnected && (
-            <TouchableOpacity
-              style={[styles.tabBtn, activeTab === 'ytmusic' && styles.tabBtnActive, { backgroundColor: activeTab === 'ytmusic' ? '#FF0000' : QuadrangularTheme.background.card }]}
-              onPress={() => setActiveTab('ytmusic')}
-            >
-              <Ionicons name="logo-youtube" size={16} color={activeTab === 'ytmusic' ? '#fff' : '#FF0000'} />
-              <Text style={[styles.tabBtnText, activeTab === 'ytmusic' && styles.tabBtnTextActive]}>YT Music</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Tab Content - Takes remaining space */}
+        {/* Library Content - No tabs */}
         <View style={styles.tabContentWrapper}>
-          {activeTab === 'biblioteca' && renderLibraryTab()}
-          {activeTab === 'spotify' && renderSpotifyTab()}
-          {activeTab === 'ytmusic' && renderYouTubeMusicTab()}
+          {renderLibraryTab()}
         </View>
       </View>
     </Modal>
@@ -2149,6 +2114,12 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  aiSuggestButtonText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 4,
   },
   motivationalText: {
     fontSize: 12,

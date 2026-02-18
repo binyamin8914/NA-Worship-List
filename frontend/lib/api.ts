@@ -13,6 +13,8 @@ export interface Song {
     theme?: string;
     lyrics?: string;
     description?: string;
+    tags?: string[];  // User-edited tags (priority)
+    suggested_tags?: string[];  // AI-suggested tags
   };
   created_at: string;
   updated_at: string;
@@ -55,6 +57,42 @@ export class ApiClient {
     });
   }
 
+  async importPlaylist(playlistUrl: string, maxSongs: number = 50) {
+    return this.request('/songs/import-playlist', {
+      method: 'POST',
+      body: JSON.stringify({ playlist_url: playlistUrl, max_songs: maxSongs }),
+    });
+  }
+
+  async importBatch(urls: string[]) {
+    return this.request('/songs/import-batch', {
+      method: 'POST',
+      body: JSON.stringify(urls),
+    });
+  }
+
+  // Playlist linking methods
+  async linkPlaylist(playlistUrl: string, linkPlaylist: boolean) {
+    return this.request('/playlists/link', {
+      method: 'POST',
+      body: JSON.stringify({ playlist_url: playlistUrl, link_playlist: linkPlaylist }),
+    });
+  }
+
+  async getLinkedPlaylist() {
+    return this.request('/playlists/linked');
+  }
+
+  async unlinkPlaylist() {
+    return this.request('/playlists/unlink', {
+      method: 'DELETE',
+    });
+  }
+
+  async checkPlaylistSync() {
+    return this.request('/playlists/check-sync');
+  }
+
   async getSongs(): Promise<{ songs: Song[] }> {
     return this.request('/songs');
   }
@@ -70,6 +108,7 @@ export class ApiClient {
       key?: string;
       mood?: string;
       theme?: string;
+      tags?: string[];  // Manual tag editing
     }
   ) {
     return this.request(`/songs/${songId}`, {
@@ -91,52 +130,14 @@ export class ApiClient {
     });
   }
 
+  async searchByText(query: string): Promise<{ songs: Song[] }> {
+    return this.request(`/songs/search-text?q=${encodeURIComponent(query)}`);
+  }
+
   async getSuggestionsFor(songId: string) {
     return this.request(`/songs/suggest?song_id=${songId}`, {
       method: 'POST',
     });
-  }
-
-  // Spotify methods
-  async getSpotifyAuthUrl() {
-    return this.request('/auth/spotify/login');
-  }
-
-  async getSpotifyStatus() {
-    return this.request('/spotify/status');
-  }
-
-  async getSpotifyPlaylists() {
-    return this.request('/spotify/playlists');
-  }
-
-  async getSpotifyPlaylistTracks(playlistId: string) {
-    return this.request(`/spotify/playlist/${playlistId}/tracks`);
-  }
-
-  async searchSpotify(query: string, limit: number = 20) {
-    return this.request(`/spotify/search?query=${encodeURIComponent(query)}&limit=${limit}`);
-  }
-
-  // YouTube Music methods
-  async getYouTubeMusicAuthUrl() {
-    return this.request('/auth/youtube/login');
-  }
-
-  async getYouTubeMusicStatus() {
-    return this.request('/youtube/status');
-  }
-
-  async getYouTubeMusicPlaylists() {
-    return this.request('/youtube/playlists');
-  }
-
-  async getYouTubeMusicPlaylistTracks(playlistId: string) {
-    return this.request(`/youtube/playlist/${playlistId}/tracks`);
-  }
-
-  async searchYouTubeMusicAuth(query: string, maxResults: number = 20) {
-    return this.request(`/youtube/search_auth?query=${encodeURIComponent(query)}&max_results=${maxResults}`);
   }
 
   // YouTube methods (non-authenticated)
