@@ -7,13 +7,14 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  Alert,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
 import { QuadrangularTheme, Texts } from '../../constants/theme';
+import { CustomAlert, useCustomAlert } from '../../components/CustomAlert';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -21,10 +22,11 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const { signIn } = useAuth();
   const router = useRouter();
+  const { alertState, showAlert, hideAlert } = useCustomAlert();
 
   const handleLogin = async () => {
     if (!email || !password) {
-      Alert.alert(Texts.common.error, 'Por favor completa todos los campos');
+      showAlert(Texts.common.error, 'Por favor completa todos los campos', [{ text: 'OK' }], 'alert-circle');
       return;
     }
 
@@ -36,7 +38,7 @@ export default function LoginScreen() {
       router.replace('/(tabs)/planner');
     } catch (error: any) {
       console.error('❌ Error de inicio de sesión:', error);
-      Alert.alert('Error de Inicio de Sesión', error.message);
+      showAlert('Error de Inicio de Sesión', error.message, [{ text: 'OK' }], 'alert-circle');
     } finally {
       setLoading(false);
     }
@@ -50,7 +52,15 @@ export default function LoginScreen() {
       <View style={styles.content}>
         <View style={styles.header}>
           <View style={styles.logoContainer}>
+            {/* Temporalmente usa ícono hasta que subas logo.png */}
             <Ionicons name="musical-notes" size={64} color={QuadrangularTheme.purple} />
+            {/* Una vez subas logo.png, descomenta esto y comenta el ícono arriba:
+            <Image 
+              source={require('../../assets/images/logo.png')} 
+              style={styles.logo}
+              resizeMode="contain"
+            />
+            */}
           </View>
           <Text style={styles.title}>Worship List</Text>
           <Text style={styles.subtitle}>{Texts.auth.signInToContinue}</Text>
@@ -103,6 +113,15 @@ export default function LoginScreen() {
           </View>
         </View>
       </View>
+
+      <CustomAlert
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        buttons={alertState.buttons}
+        icon={alertState.icon}
+        onDismiss={hideAlert}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -131,6 +150,11 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderWidth: 3,
     borderColor: QuadrangularTheme.purple,
+    overflow: 'hidden',
+  },
+  logo: {
+    width: 100,
+    height: 100,
   },
   title: {
     fontSize: 32,

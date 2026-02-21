@@ -6,18 +6,21 @@ import {
   FlatList,
   TouchableOpacity,
   TextInput,
-  Alert,
   ActivityIndicator,
   RefreshControl,
   Modal,
   ScrollView,
+  Switch,
+  useColorScheme,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient, Song } from '../../lib/api';
-import { getSongTags, filterSongsByQuery, parseTagsString } from '../../lib/utils';
-import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
+import { getSongTags, filterSongsByQuery } from '../../lib/utils';
+import { QuadrangularTheme, Texts, BlockColors, getTheme } from '../../constants/theme';
+import { ImportProgressModal } from '../../components/ImportProgressModal';
+import { OfflineStatusBanner } from '../../components/OfflineStatusBanner';
 
 type ImportTab = 'individual' | 'bulk';
 type BulkImportMode = 'add_only' | 'link';
@@ -29,6 +32,8 @@ export default function LibraryScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
   
   // Import modal state
   const [showImportModal, setShowImportModal] = useState(false);
@@ -45,34 +50,84 @@ export default function LibraryScreen() {
   
   // Playlist sync state
   const [hasLinkedPlaylist, setHasLinkedPlaylist] = useState(false);
+  const [linkedPlaylistName, setLinkedPlaylistName] = useState<string>('');
   const [syncUpdates, setSyncUpdates] = useState<number>(0);
   
   // Song detail modal state
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedSong, setSelectedSong] = useState<Song | null>(null);
-  const [editedTags, setEditedTags] = useState<string>('');
+  const [editedTags, setEditedTags] = useState<string[]>([]);
+  const [newTag, setNewTag] = useState<string>('');
   const [editedBpm, setEditedBpm] = useState<string>('');
   const [editedKey, setEditedKey] = useState<string>('');
   const [editedMood, setEditedMood] = useState<string>('');
   const [editedTheme, setEditedTheme] = useState<string>('');
   const [savingDetails, setSavingDetails] = useState(false);
+  const [manualBpmEdit, setManualBpmEdit] = useState(false); // Switch para edición manual de BPM
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [songForSetlist, setSongForSetlist] = useState<Song | null>(null);
+  
+  // Import progress state
+  const [progressVisible, setProgressVisible] = useState(false);
+  const [progressCurrent, setProgressCurrent] = useState(0);
+  const [progressTotal, setProgressTotal] = useState(0);
+  const [progressMessage, setProgressMessage] = useState('Analizando canciones...');
+  const [currentSongTitle, setCurrentSongTitle] = useState('');
+  const [processedSongs, setProcessedSongs] = useState<string[]>([]);
+  const [isImportComplete, setIsImportComplete] = useState(false);
+  
+  // Custom alert state
+  const [customAlert, setCustomAlert] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    buttons: Array<{ text: string; onPress?: () => void; style?: 'default' | 'cancel' | 'destructive' }>;
+    icon?: string;
+  }>({
+    visible: false,
+    title: '',
+    message: '',
+    buttons: [],
+  });
+  
   const { getIdToken } = useAuth();
   const router = useRouter();
+  
+  const showCustomAlert = (
+    title: string,
+    message: string,
+    buttons: Array<{ text: string; onPress?: () => void; style?: 'default' | 'cancel' | 'destructive' }> = [{ text: 'OK' }],
+    icon?: string
+  ) => {
+    setCustomAlert({ visible: true, title, message, buttons, icon });
+  };
+  
+  const hideCustomAlert = () => {
+    setCustomAlert((prev) => ({ ...prev, visible: false }));
+  };
 
   const loadSongs = async () => {
     try {
+      console.log('🎵 Loading songs from API...');
       const token = await getIdToken();
-      if (token) {
-        apiClient.setToken(token);
-        const response = await apiClient.getSongs();
-        setSongs(response.songs);
-        setFilteredSongs(response.songs);
+      console.log('🔑 Token received:', token ? 'YES' : 'NO');
+      
+      if (!token) {
+        console.error('❌ No authentication token available');
+        showCustomAlert('Error', 'No se pudo obtener el token de autenticación. Por favor, cierra sesión e ingresa nuevamente.', [{ text: 'OK' }], 'alert-circle');
+        return;
       }
+      
+      apiClient.setToken(token);
+      console.log('📡 Fetching songs from backend...');
+      const response = await apiClient.getSongs();
+      console.log('✅ Songs loaded:', response.songs.length);
+      setSongs(response.songs);
+      setFilteredSongs(response.songs);
     } catch (error: any) {
-      Alert.alert('Error', error.message);
+      console.error('❌ Error loading songs:', error);
+      showCustomAlert('Error', error.message || 'No se pudieron cargar las canciones', [{ text: 'OK' }], 'alert-circle');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -81,8 +136,14 @@ export default function LibraryScreen() {
 
   useEffect(() => {
     loadSongs();
-    checkPlaylistStatus();
   }, []);
+
+  // Check playlist status when screen comes into focus (e.g., returning from YouTube)
+  useFocusEffect(
+    useCallback(() => {
+      checkPlaylistStatus();
+    }, [])
+  );
 
   const checkPlaylistStatus = async () => {
     try {
@@ -93,11 +154,25 @@ export default function LibraryScreen() {
         const linkedResponse = await apiClient.getLinkedPlaylist();
         if (linkedResponse.linked_playlist) {
           setHasLinkedPlaylist(true);
+          setLinkedPlaylistName(linkedResponse.linked_playlist.playlist_title || 'Playlist Vinculada');
           // API returns { count, new_songs: [...] }
           const syncResponse = await apiClient.checkPlaylistSync();
           if (syncResponse.count > 0) {
             setSyncUpdates(syncResponse.count);
+            // Mostrar notificación de nuevas canciones
+            showCustomAlert(
+              '🎵 Nuevas Canciones Disponibles',
+              `Se detectaron ${syncResponse.count} nueva(s) cancion(es) en tu playlist vinculada. ¿Deseas sincronizarlas ahora?`,
+              [
+                { text: 'Después', style: 'cancel' },
+                { text: 'Sincronizar', onPress: handleSyncPlaylist }
+              ],
+              'musical-notes'
+            );
           }
+        } else {
+          setHasLinkedPlaylist(false);
+          setLinkedPlaylistName('');
         }
       }
     } catch (error) {
@@ -106,6 +181,19 @@ export default function LibraryScreen() {
   };
 
   const handleSyncPlaylist = async () => {
+    setProgressVisible(true);
+    setProgressCurrent(0);
+    setProgressTotal(100); // Progreso simulado
+    setProgressMessage('Sincronizando playlist...');
+    
+    // Simular progreso mientras se procesa
+    const progressInterval = setInterval(() => {
+      setProgressCurrent((prev) => {
+        if (prev < 90) return prev + 15;
+        return prev;
+      });
+    }, 400);
+    
     try {
       const token = await getIdToken();
       if (token) {
@@ -114,17 +202,65 @@ export default function LibraryScreen() {
         const linkedResponse = await apiClient.getLinkedPlaylist();
         if (linkedResponse.linked_playlist) {
           setImporting(true);
-          await apiClient.linkPlaylist(linkedResponse.linked_playlist.url, true);
-          Alert.alert('Éxito', `Se importaron ${syncUpdates} nuevas canciones`);
+          console.log('🔄 Syncing playlist:', linkedResponse.linked_playlist.playlist_url);
+          const response = await apiClient.linkPlaylist(linkedResponse.linked_playlist.playlist_url, true);
+          const importedCount = response.imported || syncUpdates;
+          
+          clearInterval(progressInterval);
+          setProgressCurrent(100);
+          
+          // Breve pausa para mostrar el 100%
+          await new Promise(resolve => setTimeout(resolve, 500));
+          setProgressVisible(false);
+          
+          let message = `Se importaron ${importedCount} nueva(s) canción(es) exitosamente.`;
+          if (response.failed > 0) {
+            message += `\n\nNota: ${response.failed} canción(es) no pudieron ser importadas (videos no disponibles o privados).`;
+          }
+          
+          showCustomAlert('✅ Sincronización Completa', message, [{ text: 'OK' }], 'checkmark-circle');
           setSyncUpdates(0);
           loadSongs();
         }
       }
     } catch (error: any) {
-      Alert.alert('Error', error.message);
+      clearInterval(progressInterval);
+      setProgressVisible(false);
+      console.error('❌ Sync error:', error);
+      showCustomAlert('Error', error.message, [{ text: 'OK' }], 'alert-circle');
     } finally {
       setImporting(false);
     }
+  };
+
+  const handleUnlinkPlaylist = async () => {
+    showCustomAlert(
+      'Desvincular Playlist',
+      `¿Estás seguro que deseas desvincular "${linkedPlaylistName}"?\n\nDejarás de recibir notificaciones de nuevas canciones. Las canciones ya importadas permanecerán en tu biblioteca.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Desvincular',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const token = await getIdToken();
+              if (token) {
+                apiClient.setToken(token);
+                await apiClient.unlinkPlaylist();
+                setHasLinkedPlaylist(false);
+                setLinkedPlaylistName('');
+                setSyncUpdates(0);
+                showCustomAlert('✅ Éxito', 'Playlist desvinculada correctamente', [{ text: 'OK' }], 'checkmark-circle');
+              }
+            } catch (error: any) {
+              showCustomAlert('Error', error.message, [{ text: 'OK' }], 'alert-circle');
+            }
+          },
+        },
+      ],
+      'unlink'
+    );
   };
 
   const onRefresh = useCallback(() => {
@@ -161,23 +297,35 @@ export default function LibraryScreen() {
 
   const handleImportSong = async () => {
     if (!youtubeUrl) {
-      Alert.alert('Error', 'Por favor ingresa una URL de YouTube');
+      showCustomAlert('Error', 'Por favor ingresa una URL de YouTube', [{ text: 'OK' }], 'alert-circle');
       return;
     }
 
     setImporting(true);
+    setProgressVisible(true);
+    setProgressCurrent(0);
+    setProgressTotal(1);
+    setProgressMessage('Analizando canción...');
+    
     try {
       const token = await getIdToken();
       if (token) {
         apiClient.setToken(token);
+        setProgressCurrent(1);
         const response = await apiClient.importSong(youtubeUrl);
-        Alert.alert('Éxito', response.message);
+        
+        // Breve pausa para mostrar el 100%
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+        setProgressVisible(false);
+        showCustomAlert('Éxito', response.message, [{ text: 'OK' }], 'checkmark-circle');
         setYoutubeUrl('');
         setShowImportModal(false);
         loadSongs();
       }
     } catch (error: any) {
-      Alert.alert('Error al Importar', error.message);
+      setProgressVisible(false);
+      showCustomAlert('Error al Importar', error.message, [{ text: 'OK' }], 'alert-circle');
     } finally {
       setImporting(false);
     }
@@ -185,11 +333,11 @@ export default function LibraryScreen() {
 
   const handleAddToQueue = () => {
     if (!youtubeUrl) {
-      Alert.alert('Error', 'Por favor ingresa una URL de YouTube');
+      showCustomAlert('Error', 'Por favor ingresa una URL de YouTube', [{ text: 'OK' }], 'alert-circle');
       return;
     }
     if (urlQueue.includes(youtubeUrl)) {
-      Alert.alert('Error', 'Esta URL ya está en la cola');
+      showCustomAlert('Error', 'Esta URL ya está en la cola', [{ text: 'OK' }], 'alert-circle');
       return;
     }
     setUrlQueue([...urlQueue, youtubeUrl]);
@@ -202,33 +350,75 @@ export default function LibraryScreen() {
 
   const handleConfirmImport = async () => {
     if (urlQueue.length === 0) {
-      Alert.alert('Error', 'No hay URLs en la cola');
+      showCustomAlert('Error', 'No hay URLs en la cola', [{ text: 'OK' }], 'alert-circle');
       return;
     }
 
     setImporting(true);
+    setProgressVisible(true);
+    setProgressCurrent(0);
+    setProgressTotal(urlQueue.length);
+    setProgressMessage('Importando y analizando con IA...');
+    setProcessedSongs([]);
+    setIsImportComplete(false);
+
+    let successCount = 0;
+    let failCount = 0;
+    const failedUrls: string[] = [];
+    const processedTitles: string[] = [];
 
     try {
       const token = await getIdToken();
       if (token) {
         apiClient.setToken(token);
         
-        const response = await apiClient.importBatch(urlQueue);
-        const successCount = response.imported || 0;
-        const failCount = response.failed || 0;
-        
-        let message = `Se importaron ${successCount} canciones exitosamente`;
-        if (failCount > 0) {
-          message += `\n${failCount} canciones no pudieron ser importadas`;
+        // Importar canciones una por una para mostrar progreso REAL
+        for (let i = 0; i < urlQueue.length; i++) {
+          setProgressCurrent(i);
+          
+          // Extraer título simple del URL para mostrar mientras procesa
+          const urlMatch = urlQueue[i].match(/[?&]v=([^&]+)/);
+          const tempTitle = urlMatch ? `Video ${urlMatch[1]}` : `Canción ${i + 1}`;
+          setCurrentSongTitle(`Procesando: ${tempTitle}...`);
+          
+          try {
+            const response = await apiClient.importSong(urlQueue[i]);
+            const songTitle = response.song?.metadata?.title || tempTitle;
+            successCount++;
+            processedTitles.push(songTitle);
+            setProcessedSongs([...processedTitles]);
+            setCurrentSongTitle(songTitle);
+            
+            // Actualizar progreso
+            setProgressCurrent(i + 1);
+            
+            // Pequeña pausa para que se vea el título
+            await new Promise(resolve => setTimeout(resolve, 300));
+          } catch (error) {
+            failCount++;
+            failedUrls.push(urlQueue[i]);
+            setProcessedSongs([...processedTitles, `❌ Error: ${tempTitle}`]);
+          }
         }
         
-        Alert.alert('Importación Completada', message);
+        // Marcar como completado
+        setProgressMessage('¡Importación completada!');
+        setCurrentSongTitle('');
+        setIsImportComplete(true);
+        
+        // El usuario debe presionar "Listo" para cerrar
+        // No cerrar automáticamente
+        
         setUrlQueue([]);
         setShowImportModal(false);
         loadSongs();
       }
     } catch (error: any) {
-      Alert.alert('Error al Importar', error.message || 'Error importando canciones');
+      setProgressVisible(false);
+      setIsImportComplete(false);
+      setProcessedSongs([]);
+      setCurrentSongTitle('');
+      showCustomAlert('Error al Importar', error.message || 'Error importando canciones', [{ text: 'OK' }], 'alert-circle');
     } finally {
       setImporting(false);
     }
@@ -236,7 +426,7 @@ export default function LibraryScreen() {
 
   const handleImportPlaylist = async () => {
     if (!playlistUrl) {
-      Alert.alert('Error', 'Por favor ingresa una URL de playlist de YouTube');
+      showCustomAlert('Error', 'Por favor ingresa una URL de playlist de YouTube', [{ text: 'OK' }], 'alert-circle');
       return;
     }
 
@@ -249,9 +439,9 @@ export default function LibraryScreen() {
           const linkedResponse = await apiClient.getLinkedPlaylist();
           const currentPlaylist = linkedResponse.linked_playlist;
           
-          Alert.alert(
+          showCustomAlert(
             'Advertencia',
-            `Ya tienes una playlist vinculada:\n"${currentPlaylist?.name || 'Playlist actual'}"\n\nSi vinculas esta nueva playlist, perderás la sincronización automática con la anterior. ¿Deseas continuar?`,
+            `Ya tienes una playlist vinculada:\n"${currentPlaylist?.playlist_title || 'Playlist actual'}"\n\nSi vinculas esta nueva playlist, perderás la sincronización automática con la anterior. ¿Deseas continuar?`,
             [
               { text: 'Cancelar', style: 'cancel' },
               {
@@ -259,12 +449,13 @@ export default function LibraryScreen() {
                 style: 'destructive',
                 onPress: () => executeBulkImport(),
               },
-            ]
+            ],
+            'warning'
           );
         }
       } catch (error) {
         // If we can't fetch, show generic warning
-        Alert.alert(
+        showCustomAlert(
           'Advertencia',
           'Ya tienes una playlist vinculada. Si vinculas esta nueva, perderás la sincronización automática con la anterior. ¿Deseas continuar?',
           [
@@ -274,7 +465,8 @@ export default function LibraryScreen() {
               style: 'destructive',
               onPress: () => executeBulkImport(),
             },
-          ]
+          ],
+          'warning'
         );
       }
     } else {
@@ -284,6 +476,29 @@ export default function LibraryScreen() {
 
   const executeBulkImport = async () => {
     setImporting(true);
+    setProgressVisible(true);
+    setProgressCurrent(0);
+    setProgressTotal(100);
+    setProgressMessage('Extrayendo videos de la playlist...');
+    setProcessedSongs([]);
+    setIsImportComplete(false);
+    setCurrentSongTitle('Conectando con YouTube...');
+    
+    // Simular progreso mientras el backend procesa
+    let currentProgress = 0;
+    const progressInterval = setInterval(() => {
+      currentProgress += 5;
+      if (currentProgress <= 30) {
+        setProgressMessage('Extrayendo videos de la playlist...');
+      } else if (currentProgress <= 70) {
+        setProgressMessage('Analizando canciones con IA...');
+        setCurrentSongTitle('Procesando metadatos y letras...');
+      } else if (currentProgress < 90) {
+        setProgressMessage('Guardando en tu biblioteca...');
+      }
+      setProgressCurrent(Math.min(currentProgress, 85));
+    }, 400);
+    
     try {
       const token = await getIdToken();
       if (token) {
@@ -291,24 +506,51 @@ export default function LibraryScreen() {
         const shouldLink = bulkMode === 'link';
         const response = await apiClient.linkPlaylist(playlistUrl, shouldLink);
         
-        if (shouldLink) {
-          setHasLinkedPlaylist(true);
+        // Detener simulación y mostrar progreso real
+        clearInterval(progressInterval);
+        
+        // Actualizar con datos reales
+        setProgressMessage('¡Importación completada!');
+        setProgressTotal(response.imported + response.failed);
+        setProgressCurrent(response.imported + response.failed);
+        
+        // Mostrar canciones importadas
+        if (response.songs && response.songs.length > 0) {
+          const titles = response.songs.map((s: any) => s.title);
+          setProcessedSongs(titles);
         }
         
-        Alert.alert('Éxito', response.message || 'Playlist importada exitosamente');
+        setCurrentSongTitle('');
+        setIsImportComplete(true);
+        // No cerrar automáticamente - esperar botón "Listo"
+        
+        if (shouldLink) {
+          setHasLinkedPlaylist(true);
+          setLinkedPlaylistName(response.playlist_title || 'Playlist Vinculada');
+        }
+        
         setPlaylistUrl('');
         setShowImportModal(false);
         loadSongs();
+        
+        if (shouldLink) {
+          setTimeout(checkPlaylistStatus, 1000);
+        }
       }
     } catch (error: any) {
-      Alert.alert('Error al Importar', error.message);
+      clearInterval(progressInterval);
+      setProgressVisible(false);
+      setIsImportComplete(false);
+      setProcessedSongs([]);
+      setCurrentSongTitle('');
+      showCustomAlert('Error al Importar', error.message, [{ text: 'OK' }], 'alert-circle');
     } finally {
       setImporting(false);
     }
   };
 
   const handleDeleteSong = async (songId: string, songTitle: string) => {
-    Alert.alert(
+    showCustomAlert(
       'Eliminar Canción',
       `¿Estás seguro que deseas eliminar "${songTitle}"?`,
       [
@@ -322,26 +564,41 @@ export default function LibraryScreen() {
               if (token) {
                 apiClient.setToken(token);
                 await apiClient.deleteSong(songId);
-                Alert.alert('Éxito', 'Canción eliminada');
+                showCustomAlert('Éxito', 'Canción eliminada', [{ text: 'OK' }], 'checkmark-circle');
                 loadSongs();
               }
             } catch (error: any) {
-              Alert.alert('Error', error.message);
+              showCustomAlert('Error', error.message, [{ text: 'OK' }], 'alert-circle');
             }
           },
         },
-      ]
+      ],
+      'trash'
     );
   };
 
   const handleOpenSongDetails = (song: Song) => {
     setSelectedSong(song);
-    setEditedTags((song.metadata.tags || []).join(', '));
+    setEditedTags([...(song.metadata.tags || [])]);
+    setNewTag('');
     setEditedBpm(song.metadata.bpm?.toString() || '');
     setEditedKey(song.metadata.key || '');
     setEditedMood(song.metadata.mood || '');
     setEditedTheme(song.metadata.theme || '');
+    setManualBpmEdit(false); // Siempre inicia deshabilitado
     setShowDetailModal(true);
+  };
+
+  const handleAddTag = () => {
+    const trimmedTag = newTag.trim();
+    if (trimmedTag && !editedTags.includes(trimmedTag)) {
+      setEditedTags([...editedTags, trimmedTag]);
+      setNewTag('');
+    }
+  };
+
+  const handleRemoveTag = (tagToRemove: string) => {
+    setEditedTags(editedTags.filter(tag => tag !== tagToRemove));
   };
 
   const handleSaveDetails = async () => {
@@ -361,32 +618,45 @@ export default function LibraryScreen() {
           theme?: string;
         } = {};
         
-        // Parse tags from comma-separated string
-        const tagsArray = parseTagsString(editedTags);
-        if (tagsArray.length > 0) {
-          updates.tags = tagsArray;
+        // Use edited tags array directly
+        if (editedTags.length > 0) {
+          updates.tags = editedTags;
         }
         
-        if (editedBpm) {
-          updates.bpm = parseInt(editedBpm);
+        // Solo enviar BPM si está en modo manual Y cambió
+        if (manualBpmEdit) {
+          const originalBpm = selectedSong.metadata.bpm;
+          const newBpm = editedBpm ? parseInt(editedBpm) : undefined;
+          if (newBpm !== undefined && newBpm !== originalBpm) {
+            updates.bpm = newBpm;
+          }
         }
-        if (editedKey) {
+        
+        // Only send key if it changed
+        if (editedKey && editedKey !== selectedSong.metadata.key) {
           updates.key = editedKey;
         }
-        if (editedMood) {
+        
+        // Only send mood if it changed
+        if (editedMood && editedMood !== selectedSong.metadata.mood) {
           updates.mood = editedMood;
         }
-        if (editedTheme) {
+        
+        // Only send theme if it changed
+        if (editedTheme && editedTheme !== selectedSong.metadata.theme) {
           updates.theme = editedTheme;
         }
 
         await apiClient.updateSong(selectedSong.id, updates);
-        Alert.alert('Éxito', 'Canción actualizada');
+        
+        // Reload songs to get updated data including auto-adjusted BPM
+        await loadSongs();
+        
+        showCustomAlert('Éxito', 'Canción actualizada', [{ text: 'OK' }], 'checkmark-circle');
         setShowDetailModal(false);
-        loadSongs();
       }
     } catch (error: any) {
-      Alert.alert('Error', error.message);
+      showCustomAlert('Error', error.message, [{ text: 'OK' }], 'alert-circle');
     } finally {
       setSavingDetails(false);
     }
@@ -541,6 +811,7 @@ export default function LibraryScreen() {
           <View style={styles.radioTextContainer}>
             <Text style={styles.radioText}>Vincular Playlist</Text>
             <Text style={styles.radioSubtext}>Sincroniza automáticamente nuevas canciones</Text>
+            <Text style={styles.radioWarning}>⚠️ La playlist debe ser pública o sin listar</Text>
           </View>
         </TouchableOpacity>
       </View>
@@ -580,7 +851,7 @@ export default function LibraryScreen() {
           <View style={styles.songHeader}>
             <Ionicons
               name="musical-note"
-              size={24}
+              size={20}
               color={
                 item.metadata.mood === 'Fast/High-Energy'
                   ? BlockColors.rapidas
@@ -693,10 +964,30 @@ export default function LibraryScreen() {
 
   return (
     <View style={styles.container}>
+      <OfflineStatusBanner />
+      
       {/* Header with Title */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Mi Biblioteca</Text>
+        <Text style={styles.headerTitle}>Biblioteca</Text>
       </View>
+
+      {/* Linked Playlist Banner */}
+      {hasLinkedPlaylist && !syncUpdates && (
+        <View style={styles.linkedPlaylistBanner}>
+          <View style={styles.linkedPlaylistContent}>
+            <Ionicons name="link" size={20} color={QuadrangularTheme.purple} />
+            <Text style={styles.linkedPlaylistText} numberOfLines={1}>
+              {linkedPlaylistName}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.unlinkButton}
+            onPress={handleUnlinkPlaylist}
+          >
+            <Ionicons name="close-circle-outline" size={20} color={QuadrangularTheme.text.secondary} />
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Sync Banner */}
       {syncUpdates > 0 && (
@@ -856,64 +1147,113 @@ export default function LibraryScreen() {
                 </View>
 
                 <View style={styles.detailSection}>
-                  <Text style={styles.detailLabel}>Etiquetas (separadas por comas)</Text>
-                  <TextInput
-                    style={styles.detailInput}
-                    placeholder="Ej: Adoración, Alabanza, Contemporánea"
-                    placeholderTextColor={QuadrangularTheme.text.disabled}
-                    value={editedTags}
-                    onChangeText={setEditedTags}
-                    multiline
-                  />
+                  <Text style={styles.detailLabel}>Etiquetas</Text>
+                  
+                  {/* Current tags as chips */}
+                  {editedTags.length > 0 && (
+                    <View style={styles.currentTagsWrapper}>
+                      {editedTags.map((tag, index) => (
+                        <View key={index} style={styles.tagChip}>
+                          <Text style={styles.tagChipText}>{tag}</Text>
+                          <TouchableOpacity
+                            onPress={() => handleRemoveTag(tag)}
+                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                          >
+                            <Ionicons name="close-circle" size={18} color={QuadrangularTheme.text.secondary} />
+                          </TouchableOpacity>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                  
+                  {/* Add new tag input */}
+                  <View style={styles.addTagContainer}>
+                    <TextInput
+                      style={styles.tagInput}
+                      placeholder="Agregar etiqueta..."
+                      placeholderTextColor={QuadrangularTheme.text.disabled}
+                      value={newTag}
+                      onChangeText={setNewTag}
+                      onSubmitEditing={handleAddTag}
+                    />
+                    <TouchableOpacity
+                      style={styles.addTagButton}
+                      onPress={handleAddTag}
+                      disabled={!newTag.trim()}
+                    >
+                      <Ionicons name="add-circle" size={28} color={newTag.trim() ? QuadrangularTheme.purple : QuadrangularTheme.text.disabled} />
+                    </TouchableOpacity>
+                  </View>
+                  
                   {selectedSong.metadata.suggested_tags && selectedSong.metadata.suggested_tags.length > 0 && (
                     <View style={styles.suggestedTagsContainer}>
-                      <Text style={styles.suggestedTagsLabel}>Etiquetas sugeridas:</Text>
+                      <Text style={styles.suggestedTagsLabel}>Sugerencias de IA:</Text>
                       <View style={styles.suggestedTagsWrapper}>
-                        {selectedSong.metadata.suggested_tags.map((tag, index) => (
-                          <TouchableOpacity
-                            key={index}
-                            style={styles.suggestedTagBadge}
-                            onPress={() => {
-                              const currentTags = parseTagsString(editedTags);
-                              if (!currentTags.includes(tag)) {
-                                setEditedTags(editedTags ? `${editedTags}, ${tag}` : tag);
-                              }
-                            }}
-                          >
-                            <Text style={styles.suggestedTagText}>{tag}</Text>
-                            <Ionicons name="add-circle-outline" size={14} color={QuadrangularTheme.purple} />
-                          </TouchableOpacity>
-                        ))}
+                        {selectedSong.metadata.suggested_tags
+                          .filter(tag => !editedTags.includes(tag))
+                          .map((tag, index) => (
+                            <TouchableOpacity
+                              key={index}
+                              style={styles.suggestedTagBadge}
+                              onPress={() => {
+                                if (!editedTags.includes(tag)) {
+                                  setEditedTags([...editedTags, tag]);
+                                }
+                              }}
+                            >
+                              <Text style={styles.suggestedTagText}>{tag}</Text>
+                              <Ionicons name="add-circle-outline" size={14} color={QuadrangularTheme.purple} />
+                            </TouchableOpacity>
+                          ))}
                       </View>
                     </View>
                   )}
                 </View>
 
-                <View style={styles.detailSection}>
-                  <Text style={styles.detailLabel}>BPM</Text>
-                  <TextInput
-                    style={styles.detailInput}
-                    placeholder="Ej: 120"
-                    placeholderTextColor={QuadrangularTheme.text.disabled}
-                    value={editedBpm}
-                    onChangeText={setEditedBpm}
-                    keyboardType="number-pad"
-                  />
+                <View style={styles.metadataRow}>
+                  <View style={styles.metadataColumn}>
+                    <View style={styles.bpmHeader}>
+                      <Text style={styles.detailLabel}>BPM</Text>
+                      <View style={styles.switchContainer}>
+                        <Text style={styles.switchLabel}>Manual</Text>
+                        <Switch
+                          value={manualBpmEdit}
+                          onValueChange={setManualBpmEdit}
+                          trackColor={{ false: QuadrangularTheme.background.card, true: QuadrangularTheme.purple + '60' }}
+                          thumbColor={manualBpmEdit ? QuadrangularTheme.purple : QuadrangularTheme.text.disabled}
+                        />
+                      </View>
+                    </View>
+                    <TextInput
+                      style={[styles.smallInput, !manualBpmEdit && styles.inputDisabled]}
+                      placeholder="120"
+                      placeholderTextColor={QuadrangularTheme.text.disabled}
+                      value={editedBpm}
+                      onChangeText={setEditedBpm}
+                      keyboardType="number-pad"
+                      editable={manualBpmEdit}
+                    />
+                    <Text style={styles.helpTextSmall}>
+                      {manualBpmEdit 
+                        ? 'Edición manual activada'
+                        : 'La IA ajusta BPM automáticamente'}
+                    </Text>
+                  </View>
+                  
+                  <View style={styles.metadataColumn}>
+                    <Text style={styles.detailLabel}>Tono</Text>
+                    <TextInput
+                      style={styles.smallInput}
+                      placeholder="C, G, Am"
+                      placeholderTextColor={QuadrangularTheme.text.disabled}
+                      value={editedKey}
+                      onChangeText={setEditedKey}
+                    />
+                  </View>
                 </View>
 
                 <View style={styles.detailSection}>
-                  <Text style={styles.detailLabel}>Tono</Text>
-                  <TextInput
-                    style={styles.detailInput}
-                    placeholder="Ej: C, G, Am"
-                    placeholderTextColor={QuadrangularTheme.text.disabled}
-                    value={editedKey}
-                    onChangeText={setEditedKey}
-                  />
-                </View>
-
-                <View style={styles.detailSection}>
-                  <Text style={styles.detailLabel}>Mood</Text>
+                  <Text style={styles.detailLabel}>Velocidad</Text>
                   <View style={styles.moodButtons}>
                     <TouchableOpacity
                       style={[
@@ -1010,6 +1350,66 @@ export default function LibraryScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Custom Alert Modal */}
+      <Modal
+        visible={customAlert.visible}
+        animationType="fade"
+        transparent
+        onRequestClose={hideCustomAlert}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.customAlertContent}>
+            {customAlert.icon && (
+              <Ionicons name={customAlert.icon as any} size={48} color={QuadrangularTheme.purple} />
+            )}
+            <Text style={styles.customAlertTitle}>{customAlert.title}</Text>
+            <Text style={styles.customAlertMessage}>{customAlert.message}</Text>
+            <View style={styles.customAlertButtons}>
+              {customAlert.buttons.map((button, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={[
+                    styles.customAlertButton,
+                    button.style === 'cancel' && styles.customAlertButtonCancel,
+                    button.style === 'destructive' && styles.customAlertButtonDestructive,
+                  ]}
+                  onPress={() => {
+                    hideCustomAlert();
+                    button.onPress?.();
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.customAlertButtonText,
+                      button.style === 'cancel' && styles.customAlertButtonTextCancel,
+                    ]}
+                  >
+                    {button.text}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Import Progress Modal */}
+      <ImportProgressModal
+        visible={progressVisible}
+        current={progressCurrent}
+        total={progressTotal}
+        message={progressMessage}
+        currentSongTitle={currentSongTitle}
+        processedSongs={processedSongs}
+        isComplete={isImportComplete}
+        onComplete={() => {
+          setProgressVisible(false);
+          setIsImportComplete(false);
+          setProcessedSongs([]);
+          setCurrentSongTitle('');
+        }}
+      />
     </View>
   );
 }
@@ -1147,92 +1547,93 @@ const styles = StyleSheet.create({
   },
   songCard: {
     backgroundColor: QuadrangularTheme.background.secondary,
-    borderRadius: 12,
-    marginBottom: 12,
+    borderRadius: 8,
+    marginBottom: 8,
     overflow: 'hidden',
   },
   songCardContent: {
-    padding: 16,
+    padding: 10,
   },
   songHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
+    alignItems: 'flex-start',
+    marginBottom: 6,
   },
   songInfo: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: 8,
   },
   songTitle: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
     color: QuadrangularTheme.text.primary,
+    lineHeight: 18,
   },
   songArtist: {
-    fontSize: 14,
+    fontSize: 12,
     color: QuadrangularTheme.text.secondary,
-    marginTop: 2,
+    marginTop: 1,
   },
   deleteButton: {
-    padding: 8,
+    padding: 4,
   },
   songMetadata: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 8,
+    gap: 4,
+    marginBottom: 4,
   },
   metadataTag: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: QuadrangularTheme.background.card,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 5,
+    gap: 2,
   },
   metadataText: {
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '600',
     color: '#fff',
   },
   tagsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 8,
+    gap: 4,
+    marginBottom: 4,
   },
   tagBadge: {
     backgroundColor: QuadrangularTheme.purple + '20',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: QuadrangularTheme.purple + '40',
   },
   tagText: {
-    fontSize: 11,
+    fontSize: 9,
     color: QuadrangularTheme.purple,
     fontWeight: '600',
   },
   songTheme: {
-    fontSize: 13,
+    fontSize: 11,
     color: QuadrangularTheme.text.secondary,
     fontStyle: 'italic',
   },
   songActions: {
     borderTopWidth: 1,
     borderTopColor: QuadrangularTheme.background.card,
-    padding: 12,
+    padding: 8,
   },
   createListButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
   },
   createListButtonText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: QuadrangularTheme.purple,
   },
@@ -1366,46 +1767,132 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: QuadrangularTheme.background.card,
     paddingHorizontal: 12,
-    paddingVertical: 12,
-    fontSize: 16,
+    paddingVertical: 10,
+    fontSize: 14,
     color: QuadrangularTheme.text.primary,
   },
+  currentTagsWrapper: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
+  },
+  tagChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.purple + '20',
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.purple + '40',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    gap: 6,
+  },
+  tagChipText: {
+    fontSize: 13,
+    color: QuadrangularTheme.text.primary,
+    fontWeight: '500',
+  },
+  addTagContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  tagInput: {
+    flex: 1,
+    backgroundColor: QuadrangularTheme.background.secondary,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.background.card,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 13,
+    color: QuadrangularTheme.text.primary,
+  },
+  addTagButton: {
+    padding: 2,
+  },
+  metadataRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 16,
+  },
+  metadataColumn: {
+    flex: 1,
+  },
+  bpmHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  switchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  switchLabel: {
+    fontSize: 11,
+    color: QuadrangularTheme.text.secondary,
+    fontWeight: '500',
+  },
+  smallInput: {
+    backgroundColor: QuadrangularTheme.background.secondary,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.background.card,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: QuadrangularTheme.text.primary,
+  },
+  inputDisabled: {
+    backgroundColor: QuadrangularTheme.background.card + '40',
+    color: QuadrangularTheme.text.disabled,
+  },
+  helpTextSmall: {
+    fontSize: 10,
+    color: QuadrangularTheme.text.disabled,
+    marginTop: 4,
+    fontStyle: 'italic',
+  },
   suggestedTagsContainer: {
-    marginTop: 12,
+    marginTop: 8,
   },
   suggestedTagsLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: QuadrangularTheme.text.secondary,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   suggestedTagsWrapper: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
   },
   suggestedTagBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: QuadrangularTheme.background.secondary,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: QuadrangularTheme.purple + '40',
     gap: 4,
   },
   suggestedTagText: {
-    fontSize: 12,
+    fontSize: 11,
     color: QuadrangularTheme.text.primary,
   },
   moodButtons: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 8,
   },
   moodButton: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: QuadrangularTheme.background.card,
     backgroundColor: QuadrangularTheme.background.secondary,
@@ -1416,7 +1903,7 @@ const styles = StyleSheet.create({
     borderColor: QuadrangularTheme.purple,
   },
   moodButtonText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: QuadrangularTheme.text.secondary,
   },
@@ -1428,8 +1915,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: QuadrangularTheme.purple,
-    paddingVertical: 14,
-    borderRadius: 12,
+    paddingVertical: 12,
+    borderRadius: 10,
     gap: 8,
     marginTop: 8,
     marginBottom: 32,
@@ -1589,6 +2076,88 @@ const styles = StyleSheet.create({
   },
   radioSubtext: {
     fontSize: 13,
+    color: QuadrangularTheme.text.secondary,
+  },
+  radioWarning: {
+    fontSize: 11,
+    color: QuadrangularTheme.gold,
+    marginTop: 4,
+    fontWeight: '500',
+  },
+  linkedPlaylistBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: QuadrangularTheme.purple + '15',
+    borderBottomWidth: 1,
+    borderBottomColor: QuadrangularTheme.purple + '30',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  linkedPlaylistContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 10,
+  },
+  linkedPlaylistText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
+  },
+  unlinkButton: {
+    padding: 4,
+  },
+  customAlertContent: {
+    backgroundColor: QuadrangularTheme.background.card,
+    borderRadius: 16,
+    padding: 24,
+    width: '85%',
+    maxWidth: 400,
+    alignItems: 'center',
+    gap: 16,
+  },
+  customAlertTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: QuadrangularTheme.text.primary,
+    textAlign: 'center',
+  },
+  customAlertMessage: {
+    fontSize: 15,
+    color: QuadrangularTheme.text.secondary,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  customAlertButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    width: '100%',
+    marginTop: 8,
+  },
+  customAlertButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: QuadrangularTheme.purple,
+    alignItems: 'center',
+  },
+  customAlertButtonCancel: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.text.secondary,
+  },
+  customAlertButtonDestructive: {
+    backgroundColor: '#E53E3E',
+  },
+  customAlertButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  customAlertButtonTextCancel: {
     color: QuadrangularTheme.text.secondary,
   },
 });

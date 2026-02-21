@@ -6,11 +6,12 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert,
+  Switch,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { QuadrangularTheme, Texts, BlockColors } from '../constants/theme';
+import { CustomAlert, useCustomAlert } from '../components/CustomAlert';
 
 // Componente de Control Segmentado reutilizable
 interface SegmentedControlProps {
@@ -90,18 +91,20 @@ export default function SetupScreen() {
   const [postPreaching, setPostPreaching] = useState(false);
   const [closingSong, setClosingSong] = useState(true);
   const [others, setOthers] = useState(false);
+  const [othersCount, setOthersCount] = useState(3);
   const [othersReason, setOthersReason] = useState('');
   const [theme, setTheme] = useState('');
   const router = useRouter();
+  const { alertState, showAlert, hideAlert } = useCustomAlert();
 
   const handleContinue = () => {
     if (!theme.trim()) {
-      Alert.alert(Texts.common.error, 'Por favor ingresa el tema del sermón');
+      showAlert(Texts.common.error, 'Por favor ingresa el tema del sermón', [{ text: 'OK' }], 'alert-circle');
       return;
     }
 
     if (others && !othersReason.trim()) {
-      Alert.alert(Texts.common.error, 'Por favor especifica el motivo del bloque "Otros"');
+      showAlert(Texts.common.error, 'Por favor especifica el motivo del bloque "Otros"', [{ text: 'OK' }], 'alert-circle');
       return;
     }
 
@@ -113,6 +116,7 @@ export default function SetupScreen() {
       postPreaching: postPreaching,
       closingSong,
       others,
+      othersCount: others ? othersCount : 0,
       othersReason: others ? othersReason : '',
       theme,
     };
@@ -172,21 +176,13 @@ export default function SetupScreen() {
             <View style={[styles.blockIndicator, { backgroundColor: BlockColors.ofrenda }]} />
             <Text style={styles.blockTitle}>{Texts.setup.offering}</Text>
           </View>
-          <TouchableOpacity
-            style={[
-              styles.switch,
-              offering && styles.switchActive,
-              offering && { backgroundColor: BlockColors.ofrenda },
-            ]}
-            onPress={() => setOffering(!offering)}
-          >
-            <View
-              style={[
-                styles.switchThumb,
-                offering && styles.switchThumbActive,
-              ]}
-            />
-          </TouchableOpacity>
+          <Switch
+            value={offering}
+            onValueChange={setOffering}
+            trackColor={{ false: QuadrangularTheme.dark.background.card, true: BlockColors.ofrenda }}
+            thumbColor={offering ? '#fff' : QuadrangularTheme.dark.text.disabled}
+            ios_backgroundColor={QuadrangularTheme.dark.background.card}
+          />
         </View>
       </View>
 
@@ -197,21 +193,13 @@ export default function SetupScreen() {
             <View style={[styles.blockIndicator, { backgroundColor: QuadrangularTheme.blue }]} />
             <Text style={styles.blockTitle}>Post Predicación</Text>
           </View>
-          <TouchableOpacity
-            style={[
-              styles.switch,
-              postPreaching && styles.switchActive,
-              postPreaching && { backgroundColor: QuadrangularTheme.blue },
-            ]}
-            onPress={() => setPostPreaching(!postPreaching)}
-          >
-            <View
-              style={[
-                styles.switchThumb,
-                postPreaching && styles.switchThumbActive,
-              ]}
-            />
-          </TouchableOpacity>
+          <Switch
+            value={postPreaching}
+            onValueChange={setPostPreaching}
+            trackColor={{ false: QuadrangularTheme.dark.background.card, true: QuadrangularTheme.blue }}
+            thumbColor={postPreaching ? '#fff' : QuadrangularTheme.dark.text.disabled}
+            ios_backgroundColor={QuadrangularTheme.dark.background.card}
+          />
         </View>
       </View>
 
@@ -222,21 +210,13 @@ export default function SetupScreen() {
             <View style={[styles.blockIndicator, { backgroundColor: BlockColors.final }]} />
             <Text style={styles.blockTitle}>{Texts.setup.closingSong}</Text>
           </View>
-          <TouchableOpacity
-            style={[
-              styles.switch,
-              closingSong && styles.switchActive,
-              closingSong && { backgroundColor: BlockColors.final },
-            ]}
-            onPress={() => setClosingSong(!closingSong)}
-          >
-            <View
-              style={[
-                styles.switchThumb,
-                closingSong && styles.switchThumbActive,
-              ]}
-            />
-          </TouchableOpacity>
+          <Switch
+            value={closingSong}
+            onValueChange={setClosingSong}
+            trackColor={{ false: QuadrangularTheme.dark.background.card, true: BlockColors.final }}
+            thumbColor={closingSong ? '#fff' : QuadrangularTheme.dark.text.disabled}
+            ios_backgroundColor={QuadrangularTheme.dark.background.card}
+          />
         </View>
       </View>
 
@@ -247,37 +227,40 @@ export default function SetupScreen() {
             <View style={[styles.blockIndicator, { backgroundColor: QuadrangularTheme.yellow }]} />
             <Text style={styles.blockTitle}>Otros (Especial)</Text>
           </View>
-          <TouchableOpacity
-            style={[
-              styles.switch,
-              others && styles.switchActive,
-              others && { backgroundColor: QuadrangularTheme.yellow },
-            ]}
-            onPress={() => setOthers(!others)}
-          >
-            <View
-              style={[
-                styles.switchThumb,
-                others && styles.switchThumbActive,
-              ]}
-            />
-          </TouchableOpacity>
+          <Switch
+            value={others}
+            onValueChange={setOthers}
+            trackColor={{ false: QuadrangularTheme.dark.background.card, true: QuadrangularTheme.yellow }}
+            thumbColor={others ? '#fff' : QuadrangularTheme.dark.text.disabled}
+            ios_backgroundColor={QuadrangularTheme.dark.background.card}
+          />
         </View>
         {others && (
-          <View style={[styles.inputContainer, { marginTop: 10 }]}>
-            <Ionicons
-              name="pencil-outline"
-              size={18}
-              color={QuadrangularTheme.dark.text.secondary}
-              style={styles.inputIcon}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder='Ej: "Especial", "Presentación de bebés", etc.'
-              placeholderTextColor={QuadrangularTheme.dark.text.disabled}
-              value={othersReason}
-              onChangeText={setOthersReason}
-            />
+          <View style={{ marginTop: 10, gap: 10 }}>
+            <View>
+              <Text style={[styles.blockTitle, { fontSize: 13, marginBottom: 8 }]}>Cantidad de canciones</Text>
+              <SegmentedControl
+                options={[1, 2, 3, 4, 5]}
+                value={othersCount}
+                onChange={setOthersCount}
+                color={QuadrangularTheme.yellow}
+              />
+            </View>
+            <View style={styles.inputContainer}>
+              <Ionicons
+                name="pencil-outline"
+                size={18}
+                color={QuadrangularTheme.dark.text.secondary}
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder='Motivo: Ej: "Especial", "Presentación de bebés", etc.'
+                placeholderTextColor={QuadrangularTheme.dark.text.disabled}
+                value={othersReason}
+                onChangeText={setOthersReason}
+              />
+            </View>
           </View>
         )}
       </View>
@@ -306,6 +289,15 @@ export default function SetupScreen() {
         <Text style={styles.continueButtonText}>{Texts.setup.continue}</Text>
         <Ionicons name="arrow-forward" size={20} color="#fff" />
       </TouchableOpacity>
+
+      <CustomAlert
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        buttons={alertState.buttons}
+        icon={alertState.icon}
+        onDismiss={hideAlert}
+      />
     </ScrollView>
   );
 }
@@ -364,26 +356,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: QuadrangularTheme.dark.text.primary,
-  },
-  switch: {
-    width: 50,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: QuadrangularTheme.dark.background.card,
-    padding: 2,
-    justifyContent: 'center',
-  },
-  switchActive: {
-    justifyContent: 'flex-end',
-  },
-  switchThumb: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: QuadrangularTheme.dark.text.disabled,
-  },
-  switchThumbActive: {
-    backgroundColor: '#fff',
   },
   inputContainer: {
     flexDirection: 'row',

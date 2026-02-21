@@ -7,12 +7,12 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
+import { CustomAlert, useCustomAlert } from '../../components/CustomAlert';
 
 export default function SignupScreen() {
   const [email, setEmail] = useState('');
@@ -21,6 +21,7 @@ export default function SignupScreen() {
   const [loading, setLoading] = useState(false);
   const { signUp } = useAuth();
   const router = useRouter();
+  const { alertState, showAlert, hideAlert } = useCustomAlert();
 
   const handleSignup = async () => {
     console.log('📝 Sign up button pressed');
@@ -29,19 +30,19 @@ export default function SignupScreen() {
     
     if (!email || !password || !confirmPassword) {
       console.log('❌ Validation failed: Missing fields');
-      Alert.alert('Error', 'Please fill in all fields');
+      showAlert('Error', 'Please fill in all fields', [{ text: 'OK' }], 'alert-circle');
       return;
     }
 
     if (password !== confirmPassword) {
       console.log('❌ Validation failed: Passwords do not match');
-      Alert.alert('Error', 'Passwords do not match');
+      showAlert('Error', 'Passwords do not match', [{ text: 'OK' }], 'alert-circle');
       return;
     }
 
     if (password.length < 6) {
       console.log('❌ Validation failed: Password too short');
-      Alert.alert('Error', 'Password must be at least 6 characters');
+      showAlert('Error', 'Password must be at least 6 characters', [{ text: 'OK' }], 'alert-circle');
       return;
     }
 
@@ -51,11 +52,13 @@ export default function SignupScreen() {
     try {
       await signUp(email, password);
       console.log('✅ Sign up successful, navigating to library');
-      Alert.alert('Success', 'Account created successfully!');
-      router.replace('/(tabs)/library');
+      showAlert('Success', 'Account created successfully!', [{
+        text: 'OK',
+        onPress: () => router.replace('/(tabs)/library')
+      }], 'checkmark-circle');
     } catch (error: any) {
       console.error('❌ Sign up failed:', error);
-      Alert.alert('Signup Failed', error.message || 'An unknown error occurred');
+      showAlert('Signup Failed', error.message || 'An unknown error occurred', [{ text: 'OK' }], 'alert-circle');
     } finally {
       setLoading(false);
       console.log('🔄 Loading state reset');
@@ -134,6 +137,15 @@ export default function SignupScreen() {
           </View>
         </View>
       </View>
+
+      <CustomAlert
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        buttons={alertState.buttons}
+        icon={alertState.icon}
+        onDismiss={hideAlert}
+      />
     </KeyboardAvoidingView>
   );
 }

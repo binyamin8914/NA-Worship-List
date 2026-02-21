@@ -5,77 +5,68 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert,
-  ActivityIndicator,
-  Linking,
+  TextInput,
+  Modal,
+  useColorScheme,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
-import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
-import { apiClient } from '../../lib/api';
-import * as WebBrowser from 'expo-web-browser';
+import { QuadrangularTheme, BlockColors, getTheme } from '../../constants/theme';
+import { updateProfile } from 'firebase/auth';
+import { auth } from '../../lib/firebase';
+import { CustomAlert, useCustomAlert } from '../../components/CustomAlert';
 
 export default function ProfileScreen() {
-  const { user, signOut, getIdToken } = useAuth();
+  const { user, signOut } = useAuth();
   const router = useRouter();
-  const [spotifyConnected, setSpotifyConnected] = useState(false);
-  const [checkingStatus, setCheckingStatus] = useState(true);
-  const [connecting, setConnecting] = useState(false);
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
+  const { alertState, showAlert, hideAlert } = useCustomAlert();
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [displayName, setDisplayName] = useState(user?.displayName || user?.email?.split('@')[0] || 'Usuario');
+  const [editingName, setEditingName] = useState(displayName);
+  const [saving, setSaving] = useState(false);
 
+  // Sync with user changes
   useEffect(() => {
-    checkConnectionStatus();
-  }, []);
-
-  const checkConnectionStatus = async () => {
-    setCheckingStatus(true);
-    try {
-      const token = await getIdToken();
-      if (token) {
-        apiClient.setToken(token);
-        const response = await apiClient.getSpotifyStatus();
-        setSpotifyConnected(response.connected);
-      }
-    } catch (error) {
-      console.error('Error checking status:', error);
-    } finally {
-      setCheckingStatus(false);
+    if (user?.displayName) {
+      setDisplayName(user.displayName);
+      setEditingName(user.displayName);
     }
+  }, [user]);
+
+  // Get first letter of displayName for avatar
+  const getInitial = () => {
+    return displayName.charAt(0).toUpperCase();
   };
 
-  const handleConnectSpotify = async () => {
-    setConnecting(true);
+  const handleSaveProfile = async () => {
+    if (!editingName.trim()) {
+      showAlert('Error', 'El nombre no puede estar vacío', [{ text: 'OK' }], 'alert-circle');
+      return;
+    }
+    
+    setSaving(true);
     try {
-      const token = await getIdToken();
-      if (token) {
-        apiClient.setToken(token);
-        const response = await apiClient.getSpotifyAuthUrl();
-        
-        console.log('Spotify Auth URL:', response.auth_url);
-        
-        // Open Spotify auth in browser - use same redirect as backend
-        const result = await WebBrowser.openAuthSessionAsync(
-          response.auth_url,
-          'https://liturgy-flow.preview.emergentagent.com/api/auth/spotify/callback'
-        );
-        
-        console.log('WebBrowser result:', result);
-        
-        if (result.type === 'success') {
-          Alert.alert('Éxito', 'Spotify conectado correctamente');
-          checkConnectionStatus();
-        }
+      if (auth.currentUser) {
+        await updateProfile(auth.currentUser, {
+          displayName: editingName,
+        });
+        setDisplayName(editingName);
+        setShowEditModal(false);
+        showAlert('✅ Éxito', 'Perfil actualizado correctamente', [{ text: 'OK' }], 'checkmark-circle');
       }
     } catch (error: any) {
-      console.error('Spotify connection error:', error);
-      Alert.alert('Error', 'No se pudo conectar con Spotify. Intenta nuevamente.');
+      console.error('Error updating profile:', error);
+      showAlert('Error', 'No se pudo actualizar el perfil', [{ text: 'OK' }], 'alert-circle');
     } finally {
-      setConnecting(false);
+      setSaving(false);
     }
   };
 
   const handleSignOut = async () => {
-    Alert.alert(
+    showAlert(
       'Cerrar Sesión',
       '¿Estás seguro que deseas cerrar sesión?',
       [
@@ -88,78 +79,58 @@ export default function ProfileScreen() {
             router.replace('/auth/login');
           },
         },
-      ]
+      ],
+      'log-out'
     );
   };
 
   return (
     <ScrollView style={styles.container}>
-      {/* Header */}
+      {/* Header con avatar con inicial */}
       <View style={styles.header}>
         <View style={styles.avatarContainer}>
-          <Ionicons name="person" size={48} color="#fff" />
+          <Text style={styles.avatarInitial}>{getInitial()}</Text>
         </View>
-        <Text style={styles.email}>{user?.email}</Text>
+        <Text style={styles.displayName}>{displayName}</Text>
+        <TouchableOpacity
+          style={styles.editProfileButton}
+          onPress={() => setShowEditModal(true)}
+        >
+          <Ionicons name="create-outline" size={18} color={QuadrangularTheme.purple} />
+          <Text style={styles.editProfileText}>Editar Perfil</Text>
+        </TouchableOpacity>
       </View>
 
-      {/* Conexiones */}
+      {/* Conexión YouTube Playlists */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Conexiones de Música</Text>
-        
-        {/* Spotify Connection */}
-        <TouchableOpacity
-          style={[
-            styles.connectionCard,
-            spotifyConnected && styles.connectionCardConnected,
-          ]}
-          onPress={!spotifyConnected ? handleConnectSpotify : undefined}
-          disabled={connecting || spotifyConnected}
-        >
-          <View style={[styles.connectionIcon, { backgroundColor: '#1DB954' }]}>
-            <Ionicons name="logo-spotify" size={28} color="#fff" />
-          </View>
-          <View style={styles.connectionInfo}>
-            <Text style={styles.connectionTitle}>Spotify</Text>
-            <Text style={styles.connectionSubtitle}>
-              {checkingStatus
-                ? 'Verificando...'
-                : spotifyConnected
-                ? '✓ Conectado'
-                : 'Toca para conectar'}
-            </Text>
-          </View>
-          {connecting ? (
-            <ActivityIndicator color="#1DB954" />
-          ) : spotifyConnected ? (
-            <Ionicons name="checkmark-circle" size={28} color="#1DB954" />
-          ) : (
-            <Ionicons name="add-circle-outline" size={28} color={QuadrangularTheme.text.secondary} />
-          )}
-        </TouchableOpacity>
-
-        {/* YouTube Music Info */}
+        <Text style={styles.sectionTitle}>Importar Canciones</Text>
         <View style={styles.connectionCard}>
           <View style={[styles.connectionIcon, { backgroundColor: '#FF0000' }]}>
             <Ionicons name="logo-youtube" size={28} color="#fff" />
           </View>
           <View style={styles.connectionInfo}>
-            <Text style={styles.connectionTitle}>YouTube Music</Text>
+            <Text style={styles.connectionTitle}>YouTube</Text>
             <Text style={styles.connectionSubtitle}>
-              ✓ Disponible (sin cuenta)
+              ✓ Importación por link habilitada
+            </Text>
+            <Text style={styles.connectionNote}>
+              Vincula playlists públicas o sin listar desde YouTube
             </Text>
           </View>
-          <Ionicons name="checkmark-circle" size={28} color="#FF0000" />
+          <Ionicons name="checkmark-circle" size={28} color="#4CAF50" />
         </View>
       </View>
 
-      {/* Acerca de */}
+      {/* Acerca de la App */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Acerca de</Text>
+        <Text style={styles.sectionTitle}>Acerca de la App</Text>
         <View style={styles.infoCard}>
           <Text style={styles.infoText}>
-            Worship List te ayuda a crear listas de adoración dinámicas usando
-            búsqueda semántica con IA y análisis de teoría musical. Importa canciones
-            desde YouTube o conecta tu Spotify para obtener sugerencias inteligentes.
+            <Text style={styles.infoTextBold}>Worship List</Text> te ayuda a crear listas de adoración
+            dinámicas usando IA para analizar canciones desde YouTube.{'\n\n'}
+            La app analiza tonalidades, velocidad (BPM), y genera etiquetas inteligentes
+            para organizar tu repertorio. Crea listados por bloques (Rápidas, Lentas, Ofrenda, Final)
+            y exporta a PDF para tus músicos.
           </Text>
         </View>
       </View>
@@ -169,76 +140,95 @@ export default function ProfileScreen() {
         <Text style={styles.sectionTitle}>Características</Text>
         
         <View style={styles.featureCard}>
-          <View style={[styles.featureIcon, { backgroundColor: BlockColors.rapidas }]}>
-            <Ionicons name="flash" size={24} color="#fff" />
-          </View>
-          <View style={styles.featureInfo}>
-            <Text style={styles.featureTitle}>Bloques Dinámicos</Text>
-            <Text style={styles.featureText}>
-              Organiza tu culto con bloques Rápidas, Lentas, Ofrenda y Final
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.featureCard}>
-          <View style={[styles.featureIcon, { backgroundColor: BlockColors.ofrenda }]}>
-            <Ionicons name="bulb" size={24} color="#fff" />
-          </View>
-          <View style={styles.featureInfo}>
-            <Text style={styles.featureTitle}>Sugerencias Inteligentes</Text>
-            <Text style={styles.featureText}>
-              IA sugiere canciones basadas en BPM, tema y fuente
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.featureCard}>
-          <View style={[styles.featureIcon, { backgroundColor: BlockColors.lentas }]}>
-            <Ionicons name="search" size={24} color="#fff" />
-          </View>
-          <View style={styles.featureInfo}>
-            <Text style={styles.featureTitle}>YouTube + Spotify</Text>
-            <Text style={styles.featureText}>
-              Busca e importa desde YouTube o usa tus playlists de Spotify
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.featureCard}>
-          <View style={[styles.featureIcon, { backgroundColor: BlockColors.final }]}>
+          <View style={[styles.featureIcon, { backgroundColor: QuadrangularTheme.purple }]}>
             <Ionicons name="musical-notes" size={24} color="#fff" />
           </View>
           <View style={styles.featureInfo}>
             <Text style={styles.featureTitle}>Análisis con IA</Text>
             <Text style={styles.featureText}>
-              Gemini analiza las canciones para extraer BPM, tonalidad y tema
+              Gemini analiza las canciones para extraer tono, BPM, tema y etiquetas
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.featureCard}>
+          <View style={[styles.featureIcon, { backgroundColor: QuadrangularTheme.blue }]}>
+            <Ionicons name="search" size={24} color="#fff" />
+          </View>
+          <View style={styles.featureInfo}>
+            <Text style={styles.featureTitle}>Búsqueda Inteligente</Text>
+            <Text style={styles.featureText}>
+              Busca por etiquetas, tono, nombre o artista. La IA sugiere basado en el tema
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.featureCard}>
+          <View style={[styles.featureIcon, { backgroundColor: QuadrangularTheme.green }]}>
+            <Ionicons name="cloud-upload" size={24} color="#fff" />
+          </View>
+          <View style={styles.featureInfo}>
+            <Text style={styles.featureTitle}>Importación Flexible</Text>
+            <Text style={styles.featureText}>
+              Carga individual o masiva desde YouTube. Vincula playlists para sincronizar
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.featureCard}>
+          <View style={[styles.featureIcon, { backgroundColor: QuadrangularTheme.yellow }]}>
+            <Ionicons name="document-text" size={24} color="#fff" />
+          </View>
+          <View style={styles.featureInfo}>
+            <Text style={styles.featureTitle}>Exportar a PDF</Text>
+            <Text style={styles.featureText}>
+              Genera PDFs con bloques, tonos y cambios para compartir con tu equipo
             </Text>
           </View>
         </View>
       </View>
 
-      {/* Simbología Cuadrangular */}
+      {/* Simbología Cuadrangular (Colores) */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Simbología Cuadrangular</Text>
+        <Text style={styles.sectionTitle}>Significado de Colores</Text>
+        <Text style={styles.sectionDescription}>
+          Los colores de los bloques representan el Evangelio Cuadrangular:
+        </Text>
+        
         <View style={styles.symbolCard}>
           <View style={[styles.symbolIcon, { backgroundColor: BlockColors.rapidas }]} />
-          <Text style={styles.symbolText}>Rojo - Jesucristo Salvador (Rápidas)</Text>
+          <View style={styles.symbolInfo}>
+            <Text style={styles.symbolTitle}>Rojo - Jesucristo Salvador</Text>
+            <Text style={styles.symbolText}>Canciones Rápidas de Salvación y Victoria</Text>
+          </View>
         </View>
+        
         <View style={styles.symbolCard}>
           <View style={[styles.symbolIcon, { backgroundColor: BlockColors.ofrenda }]} />
-          <Text style={styles.symbolText}>Amarillo - Jesucristo Sanador (Ofrenda)</Text>
+          <View style={styles.symbolInfo}>
+            <Text style={styles.symbolTitle}>Amarillo - Jesucristo Sanador</Text>
+            <Text style={styles.symbolText}>Momento de Ofrenda y Gratitud</Text>
+          </View>
         </View>
+        
         <View style={styles.symbolCard}>
           <View style={[styles.symbolIcon, { backgroundColor: BlockColors.lentas }]} />
-          <Text style={styles.symbolText}>Azul - Jesucristo Bautizador (Lentas)</Text>
+          <View style={styles.symbolInfo}>
+            <Text style={styles.symbolTitle}>Azul - Jesucristo Bautizador</Text>
+            <Text style={styles.symbolText}>Canciones Lentas de Adoración Íntima</Text>
+          </View>
         </View>
+        
         <View style={styles.symbolCard}>
           <View style={[styles.symbolIcon, { backgroundColor: BlockColors.final }]} />
-          <Text style={styles.symbolText}>Morado - Jesucristo Rey (Final)</Text>
+          <View style={styles.symbolInfo}>
+            <Text style={styles.symbolTitle}>Morado - Jesucristo Rey que Viene</Text>
+            <Text style={styles.symbolText}>Canción Final de Envío</Text>
+          </View>
         </View>
       </View>
 
-      {/* Sign Out Button */}
+      {/* Botón de Cerrar Sesión */}
       <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
         <Ionicons name="log-out-outline" size={20} color={QuadrangularTheme.error} />
         <Text style={styles.signOutText}>Cerrar Sesión</Text>
@@ -246,9 +236,59 @@ export default function ProfileScreen() {
 
       {/* Footer */}
       <View style={styles.footer}>
-        <Text style={styles.footerText}>Worship List v2.0.0</Text>
-        <Text style={styles.footerText}>Tema Cuadrangular</Text>
+        <Text style={styles.footerText}>Worship List App</Text>
+        <Text style={styles.footerText}>Tema Cuadrangular v2.0</Text>
       </View>
+
+      {/* Modal de Edición de Perfil */}
+      <Modal
+        visible={showEditModal}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setShowEditModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Editar Perfil</Text>
+            
+            <Text style={styles.inputLabel}>Nombre de Usuario</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Ingresa tu nombre"
+              placeholderTextColor={QuadrangularTheme.text.disabled}
+              value={editingName}
+              onChangeText={setEditingName}
+            />
+            
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonCancel]}
+                onPress={() => {
+                  setEditingName(displayName);
+                  setShowEditModal(false);
+                }}
+              >
+                <Text style={styles.modalButtonTextCancel}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonConfirm]}
+                onPress={handleSaveProfile}
+              >
+                <Text style={styles.modalButtonText}>Guardar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <CustomAlert
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        buttons={alertState.buttons}
+        icon={alertState.icon}
+        onDismiss={hideAlert}
+      />
     </ScrollView>
   );
 }
@@ -274,10 +314,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
-  email: {
-    fontSize: 16,
+  avatarInitial: {
+    fontSize: 40,
+    fontWeight: 'bold',
+    color: '#fff',
+  },
+  displayName: {
+    fontSize: 20,
+    fontWeight: 'bold',
     color: QuadrangularTheme.text.primary,
-    fontWeight: '500',
+    marginBottom: 4,
+  },
+  email: {
+    fontSize: 14,
+    color: QuadrangularTheme.text.secondary,
+    marginBottom: 12,
+  },
+  editProfileButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: QuadrangularTheme.background.card,
+  },
+  editProfileText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: QuadrangularTheme.purple,
   },
   section: {
     padding: 16,
@@ -288,7 +353,12 @@ const styles = StyleSheet.create({
     color: QuadrangularTheme.text.primary,
     marginBottom: 12,
   },
-  // Connection cards
+  sectionDescription: {
+    fontSize: 14,
+    color: QuadrangularTheme.text.secondary,
+    marginBottom: 12,
+    lineHeight: 20,
+  },
   connectionCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -297,10 +367,6 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: QuadrangularTheme.background.card,
-    marginBottom: 12,
-  },
-  connectionCardConnected: {
-    borderColor: '#1DB954',
   },
   connectionIcon: {
     width: 56,
@@ -322,8 +388,13 @@ const styles = StyleSheet.create({
   connectionSubtitle: {
     fontSize: 14,
     color: QuadrangularTheme.text.secondary,
+    marginBottom: 2,
   },
-  // Info card
+  connectionNote: {
+    fontSize: 12,
+    color: QuadrangularTheme.text.disabled,
+    fontStyle: 'italic',
+  },
   infoCard: {
     backgroundColor: QuadrangularTheme.background.secondary,
     borderRadius: 12,
@@ -336,7 +407,10 @@ const styles = StyleSheet.create({
     color: QuadrangularTheme.text.secondary,
     lineHeight: 22,
   },
-  // Feature cards
+  infoTextBold: {
+    fontWeight: 'bold',
+    color: QuadrangularTheme.text.primary,
+  },
   featureCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -367,8 +441,8 @@ const styles = StyleSheet.create({
   featureText: {
     fontSize: 13,
     color: QuadrangularTheme.text.secondary,
+    lineHeight: 18,
   },
-  // Symbol cards
   symbolCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -378,16 +452,24 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   symbolIcon: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     marginRight: 12,
   },
-  symbolText: {
-    fontSize: 14,
-    color: QuadrangularTheme.text.primary,
+  symbolInfo: {
+    flex: 1,
   },
-  // Sign out
+  symbolTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
+    marginBottom: 2,
+  },
+  symbolText: {
+    fontSize: 12,
+    color: QuadrangularTheme.text.secondary,
+  },
   signOutButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -406,7 +488,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: QuadrangularTheme.error,
   },
-  // Footer
   footer: {
     alignItems: 'center',
     paddingBottom: 32,
@@ -415,5 +496,70 @@ const styles = StyleSheet.create({
   footerText: {
     fontSize: 12,
     color: QuadrangularTheme.text.disabled,
+  },
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalContent: {
+    backgroundColor: QuadrangularTheme.background.secondary,
+    borderRadius: 16,
+    padding: 24,
+    width: '100%',
+    maxWidth: 400,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: QuadrangularTheme.text.primary,
+    marginBottom: 20,
+    textAlign: 'center',
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.secondary,
+    marginBottom: 8,
+  },
+  input: {
+    backgroundColor: QuadrangularTheme.background.card,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.background.card,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    color: QuadrangularTheme.text.primary,
+    fontSize: 16,
+    marginBottom: 20,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  modalButtonCancel: {
+    backgroundColor: QuadrangularTheme.background.card,
+  },
+  modalButtonConfirm: {
+    backgroundColor: QuadrangularTheme.purple,
+  },
+  modalButtonTextCancel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
+  },
+  modalButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#fff',
   },
 });

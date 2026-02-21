@@ -1,5 +1,6 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.responses import RedirectResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 import os
@@ -13,7 +14,7 @@ from datetime import datetime
 # Import Firebase and AI services
 import firebase_admin
 from firebase_admin import credentials, firestore, auth as firebase_auth
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+from llm_wrapper import LlmChat, UserMessage
 import json
 import re
 from youtube_transcript_api import YouTubeTranscriptApi
@@ -23,15 +24,25 @@ from sklearn.metrics.pairwise import cosine_similarity
 from datetime import timedelta
 import secrets
 
+# Google OAuth and YouTube API
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import Flow
+from googleapiclient.discovery import build
+from google.auth.transport.requests import Request
+
 # Import services removed - focusing on local repertoire only
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# Initialize Firebase Admin
-service_account_path = ROOT_DIR / os.getenv('FIREBASE_SERVICE_ACCOUNT_PATH', 'firebase-service-account.json')
-cred = credentials.Certificate(str(service_account_path))
-firebase_app = firebase_admin.initialize_app(cred)
+# Initialize Firebase Admin (with protection against multiple initializations)
+try:
+    firebase_app = firebase_admin.get_app()
+except ValueError:
+    service_account_path = ROOT_DIR / os.getenv('FIREBASE_SERVICE_ACCOUNT_PATH', 'firebase-service-account.json')
+    cred = credentials.Certificate(str(service_account_path))
+    firebase_app = firebase_admin.initialize_app(cred)
+
 db = firestore.client()
 
 # Create the main app
@@ -45,6 +56,22 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+# ============================================================================
+# YOUTUBE OAUTH CONFIGURATION
+# ============================================================================
+
+# OAuth 2.0 configuration for YouTube
+YOUTUBE_SCOPES = ['https://www.googleapis.com/auth/youtube.readonly']
+YOUTUBE_CLIENT_CONFIG = {
+    "web": {
+        "client_id": os.getenv('YOUTUBE_CLIENT_ID'),
+        "client_secret": os.getenv('YOUTUBE_CLIENT_SECRET'),
+        "redirect_uris": [os.getenv('YOUTUBE_REDIRECT_URI')],
+        "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+        "token_uri": "https://oauth2.googleapis.com/token"
+    }
+}
 
 # ============================================================================
 # MODELS
@@ -97,11 +124,15 @@ class SongUpdateRequest(BaseModel):
     key: Optional[str] = None
     mood: Optional[str] = None
     theme: Optional[str] = None
-    tags: Optional[List[str]] = None  # Manual tag editing
+    tags: Optional[List[str]] = None  # Manual tag editing (user's additional tags)
+    suggested_tags: Optional[List[str]] = None  # AI tags (user can remove incorrect ones)
 
 class ThemeSearchRequest(BaseModel):
     theme: str
     limit: int = 10
+
+class YouTubeCodeExchangeRequest(BaseModel):
+    code: str
 
 class SetlistBlockConfig(BaseModel):
     block_type: str  # "praise", "worship", "offering", "response", "closing"
@@ -141,6 +172,119 @@ async def verify_firebase_token(credentials: HTTPAuthorizationCredentials = Depe
 # HELPER FUNCTIONS
 # ============================================================================
 
+# YouTube OAuth Helper Functions
+
+async def get_youtube_oauth_token(user_id: str) -> Optional[Dict[str, Any]]:
+    """Get YouTube OAuth token for a user from Firestore"""
+    try:
+        token_ref = db.collection('youtube_tokens').document(user_id)
+        token_doc = token_ref.get()
+        if token_doc.exists:
+            return token_doc.to_dict()
+        return None
+    except Exception as e:
+        logger.error(f"Failed to get YouTube token: {e}")
+        return None
+
+async def save_youtube_oauth_token(user_id: str, token_data: Dict[str, Any]):
+    """Save YouTube OAuth token to Firestore"""
+    try:
+        token_ref = db.collection('youtube_tokens').document(user_id)
+        token_data['user_id'] = user_id
+        token_data['updated_at'] = datetime.now()
+        token_ref.set(token_data)
+    except Exception as e:
+        logger.error(f"Failed to save YouTube token: {e}")
+        raise
+
+async def refresh_youtube_token(user_id: str) -> Optional[Credentials]:
+    """Refresh YouTube OAuth token if expired"""
+    try:
+        token_data = await get_youtube_oauth_token(user_id)
+        if not token_data:
+            return None
+        
+        creds = Credentials(
+            token=token_data.get('token'),
+            refresh_token=token_data.get('refresh_token'),
+            token_uri=YOUTUBE_CLIENT_CONFIG['web']['token_uri'],
+            client_id=YOUTUBE_CLIENT_CONFIG['web']['client_id'],
+            client_secret=YOUTUBE_CLIENT_CONFIG['web']['client_secret'],
+            scopes=YOUTUBE_SCOPES
+        )
+        
+        # Check if token is expired and refresh if needed
+        if creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+            # Save refreshed token
+            await save_youtube_oauth_token(user_id, {
+                'token': creds.token,
+                'refresh_token': creds.refresh_token,
+                'token_expiry': creds.expiry.isoformat() if creds.expiry else None,
+            })
+        
+        return creds
+    except Exception as e:
+        logger.error(f"Failed to refresh YouTube token: {e}")
+        return None
+
+async def get_youtube_service(user_id: str):
+    """Get authenticated YouTube service for a user"""
+    try:
+        creds = await refresh_youtube_token(user_id)
+        if not creds:
+            return None
+        return build('youtube', 'v3', credentials=creds)
+    except Exception as e:
+        logger.error(f"Failed to build YouTube service: {e}")
+        return None
+
+async def fetch_playlist_with_oauth(playlist_url: str, user_id: str, max_songs: int = 50) -> List[Dict[str, Any]]:
+    """Fetch playlist videos using OAuth (for private playlists)"""
+    try:
+        youtube = await get_youtube_service(user_id)
+        if not youtube:
+            raise HTTPException(
+                status_code=401,
+                detail="No estás autenticado con YouTube. Por favor, autoriza el acceso a tu cuenta."
+            )
+        
+        # Extract playlist ID
+        playlist_match = re.search(r'[?&]list=([^&]+)', playlist_url)
+        if not playlist_match:
+            raise HTTPException(status_code=400, detail="URL de playlist inválida")
+        
+        playlist_id = playlist_match.group(1)
+        
+        videos = []
+        next_page_token = None
+        
+        while len(videos) < max_songs:
+            request = youtube.playlistItems().list(
+                part='snippet',
+                playlistId=playlist_id,
+                maxResults=min(50, max_songs - len(videos)),
+                pageToken=next_page_token
+            )
+            response = request.execute()
+            
+            for item in response.get('items', []):
+                video_id = item['snippet']['resourceId']['videoId']
+                videos.append({
+                    'id': video_id,
+                    'title': item['snippet']['title'],
+                    'url': f"https://www.youtube.com/watch?v={video_id}"
+                })
+            
+            next_page_token = response.get('nextPageToken')
+            if not next_page_token:
+                break
+        
+        return videos
+    except Exception as e:
+        logger.error(f"Failed to fetch playlist with OAuth: {e}")
+        raise
+
 def extract_video_id(url: str) -> str:
     """Extract YouTube video ID from URL"""
     patterns = [
@@ -177,75 +321,228 @@ async def fetch_youtube_metadata(video_id: str) -> Dict[str, Any]:
 async def fetch_youtube_captions(video_id: str) -> str:
     """Fetch YouTube video captions/subtitles"""
     try:
-        transcript = YouTubeTranscriptApi.get_transcript(video_id)
-        lyrics = ' '.join([entry['text'] for entry in transcript])
-        return lyrics
+        from youtube_transcript_api import YouTubeTranscriptApi
+        
+        # Crear instancia de la API
+        ytt_api = YouTubeTranscriptApi()
+        
+        # Obtener lista de transcripciones disponibles
+        transcript_list = ytt_api.list(video_id)
+        
+        # Intentar obtener transcripción en español primero, luego inglés
+        transcript = None
+        try:
+            transcript = transcript_list.find_transcript(['es', 'es-ES', 'es-MX'])
+        except:
+            try:
+                transcript = transcript_list.find_transcript(['en', 'en-US', 'en-GB'])
+            except:
+                # Si no hay en esos idiomas, tomar el primero disponible
+                for t in transcript_list:
+                    transcript = t
+                    break
+        
+        if transcript:
+            # Obtener el contenido de la transcripción
+            transcript_data = transcript.fetch()
+            # Los objetos son FetchedTranscriptSnippet con atributo .text (no dict)
+            lyrics = ' '.join([entry.text for entry in transcript_data])
+            logger.info(f"✅ Captions fetched for {video_id} in {transcript.language_code}")
+            return lyrics
+        else:
+            logger.warning(f"No transcripts available for {video_id}")
+            return ""
+            
     except Exception as e:
-        logger.warning(f"Could not fetch captions: {e}")
+        logger.warning(f"Could not fetch captions for {video_id}: {e}")
         return ""
 
 async def analyze_song_with_ai(title: str, lyrics: str, description: str) -> Dict[str, Any]:
-    """Use Gemini AI to analyze song and suggest metadata"""
-    try:
-        llm = LlmChat(
-            api_key=os.getenv('EMERGENT_LLM_KEY'),
-            session_id=f"song_analysis_{datetime.now().timestamp()}",
-            system_message="You are a music and theology expert analyzing worship songs."
-        )
-        llm.with_model("gemini", "gemini-2.5-pro")
-        
-        # Combine available text
-        text_content = f"Title: {title}\n\nLyrics:\n{lyrics}\n\nDescription:\n{description}"
-        
-        # Base tags for the congregational repertoire
-        base_tags = ["Adoración", "Alabanza", "Espíritu Santo", "Santidad", "Fidelidad", 
-                     "Cena del Señor", "Gratitud", "Fortaleza", "Arrepentimiento"]
-        
-        prompt = f"""Analiza esta canción de adoración y proporciona la siguiente información en formato JSON:
+    """Use Gemini AI to analyze song and suggest metadata with detailed description"""
+    
+    # Retry logic for rate limiting
+    max_retries = 3
+    retry_delay = 2  # seconds
+    
+    for attempt in range(max_retries):
+        try:
+            # Add delay between attempts to avoid rate limiting
+            if attempt > 0:
+                wait_time = retry_delay * (2 ** attempt)  # Exponential backoff
+                logger.info(f"⏳ Waiting {wait_time}s before retry {attempt + 1}/{max_retries}...")
+                await asyncio.sleep(wait_time)
+            
+            llm = LlmChat(
+                api_key=os.getenv('EMERGENT_LLM_KEY'),
+                session_id=f"song_analysis_{datetime.now().timestamp()}",
+                system_message="Eres un experto en música de adoración cristiana y teología. Analiza canciones proporcionando información detallada y precisa."
+            )
+            llm.with_model("gemini", "gemini-1.5-flash")
+            
+            # Combine available text
+            text_content = f"Título: {title}\n\nLetra:\n{lyrics}\n\nDescripción del video:\n{description}"
+            
+            logger.info(f"🎵 Analyzing song: {title} (attempt {attempt + 1}/{max_retries})")
+            logger.info(f"📝 Content length: {len(text_content)} characters")
+            
+            # Extended tags for better categorization
+            base_tags = [
+                "Adoración", "Alabanza", "Espíritu Santo", "Santidad", "Fidelidad",
+                "Cena del Señor", "Gratitud", "Fortaleza", "Arrepentimiento",
+                "Salvación", "Gracia", "Amor de Dios", "Fe", "Esperanza",
+                "Restauración", "Misericordia", "Gloria", "Poder de Dios",
+                "Intimidad con Dios", "Guerra Espiritual", "Avivamiento",
+                "Consagración", "Rendición", "Testimonio", "Pascua"
+            ]
+            
+            prompt = f"""Analiza esta canción de adoración cristiana en detalle:
 
 {text_content}
 
 Proporciona tu análisis como un objeto JSON con estos campos:
-- bpm: pulsaciones por minuto estimadas (número entero, ej: 120)
-- key: tonalidad musical (ej: "C", "G", "D mayor", "E menor")
-- mood: "Fast/High-Energy" o "Slow/Intimate"
-- theme: tema teológico conciso en español (ej: "La santidad de Dios", "Gracia y redención", "Adoración")
-- theme_keywords: lista de 3-5 palabras clave teológicas en español
-- tags: lista de 2-4 etiquetas de esta lista base que mejor apliquen a la canción: {', '.join(base_tags)}
 
-IMPORTANTE: 
-- El campo "theme" DEBE estar en ESPAÑOL.
-- Las "tags" DEBEN ser exactamente de la lista proporcionada arriba.
-Responde ÚNICAMENTE con JSON válido, sin otro texto."""
+- song_description: Una descripción detallada en español (2-3 oraciones) explicando de qué trata la canción, su mensaje principal, qué dice sobre Dios, y el propósito de adoración que cumple
+- bpm: pulsaciones por minuto estimadas (número entero entre 60-180). Sé MUY preciso:
+  * Canciones LENTAS/ÍNTIMAS (adoración suave, contemplativa, momentos de intimidad): 60-90 BPM
+  * Canciones MEDIAS (alabanza moderada): 91-110 BPM  
+  * Canciones RÁPIDAS/ENERGÉTICAS (alabanza festiva, celebración): 111-180 BPM
+  * IMPORTANTE: Si la canción es claramente lenta, íntima o suave, NO asignes BPM mayor a 90
+- key: tonalidad musical en la que se toca ORIGINALMENTE la canción en el video. Formato: usar notación anglosajona con bemoles y sostenidos: "C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#", "Gb", "G", "G#", "Ab", "A", "A#", "Bb", "B". También puede incluir menor: "Am", "Em", "Dm", etc. Sé preciso al identificar el tono original.
+- mood: OBLIGATORIO usar uno de estos: "Fast/High-Energy" (canción rápida/enérgica, BPM > 110) o "Slow/Intimate" (canción lenta/íntima, BPM < 91). IMPORTANTE: Esto es INDEPENDIENTE del contenido teológico, se refiere solo al ritmo/energía de la canción.
+- theme: tema teológico principal en español, máximo 5 palabras (ej: "Santidad y gloria de Dios", "Gracia redentora", "Intimidad en adoración")
+- theme_keywords: lista de 4-6 palabras clave teológicas en español que describen el contenido
+- tags: lista de MÍNIMO 3 y MÁXIMO 6 etiquetas que categoricen el CONTENIDO TEOLÓGICO/TEMÁTICO de la canción (no el ritmo). Escoge EXACTAMENTE de esta lista las que mejor describan el mensaje y propósito de la canción: {', '.join(base_tags)}
+
+REGLAS IMPORTANTES:
+1. "song_description" DEBE ser detallada, específica y en español (2-3 oraciones)
+2. "mood" se refiere SOLO al ritmo/energía: "Fast/High-Energy" o "Slow/Intimate"
+3. "bpm" DEBE ser realista: canciones lentas/íntimas = 60-90, medias = 91-110, rápidas = 111-180
+4. "tags" (MÍNIMO 3) se refieren al CONTENIDO TEOLÓGICO, no al ritmo. Ejemplos:
+   - Canción rápida sobre gracia = mood: "Fast/High-Energy", bpm: 130, tags: ["Gracia", "Salvación", "Gratitud"]
+   - Canción lenta sobre guerra espiritual = mood: "Slow/Intimate", bpm: 75, tags: ["Guerra Espiritual", "Poder de Dios", "Fe"]
+5. "tags" DEBEN ser EXACTAMENTE de la lista proporcionada (sin modificaciones)
+6. SIEMPRE incluye al menos 3 tags relevantes
+
+Responde ÚNICAMENTE con JSON válido, sin texto adicional."""
+            
+            message = UserMessage(text=prompt)
+            response = await llm.send_message(message)
+            
+            logger.info(f"🤖 AI Response received: {response[:200]}...")
+            
+            # Extract JSON from response (more flexible regex)
+            json_match = re.search(r'\{[\s\S]*\}', response)
+            if not json_match:
+                logger.error(f"❌ No JSON found in AI response!")
+                logger.error(f"Full response: {response}")
+                if attempt < max_retries - 1:
+                    continue  # Retry
+                # Last attempt, return defaults
+                return {
+                    'song_description': f'Canción de adoración titulada "{title}". Análisis detallado no disponible.',
+                    'bpm': 90,
+                    'key': 'C',
+                    'mood': 'Slow/Intimate',
+                    'theme': 'Adoración y alabanza',
+                    'theme_keywords': ['adoración', 'alabanza', 'Dios'],
+                    'tags': ['Adoración', 'Alabanza', 'Fe']
+                }
+            
+            try:
+                json_str = json_match.group(0)
+                logger.info(f"✅ JSON extracted successfully")
+                analysis = json.loads(json_str)
+                
+                logger.info(f"📊 Analysis result: BPM={analysis.get('bpm')}, Mood={analysis.get('mood')}, Tags={analysis.get('tags')}")
+                
+                # Ensure mood is one of the two valid values
+                if analysis.get('mood') not in ['Fast/High-Energy', 'Slow/Intimate']:
+                    # Auto-correct based on BPM if available
+                    if analysis.get('bpm'):
+                        analysis['mood'] = 'Fast/High-Energy' if analysis['bpm'] >= 115 else 'Slow/Intimate'
+                        logger.warning(f"⚠️ Corrected invalid mood to {analysis['mood']} based on BPM")
+                    else:
+                        analysis['mood'] = 'Slow/Intimate'  # Default to slow
+                
+                # Trust the AI's BPM analysis - no forced corrections
+                # The AI prompt is now very specific about tempo detection
+                
+                # Ensure at least 3 tags are provided
+                tags = analysis.get('tags', [])
+                if not isinstance(tags, list):
+                    tags = []
+                
+                # Filter to only valid tags from base_tags list
+                valid_tags = [tag for tag in tags if tag in base_tags]
+                
+                # If less than 3 valid tags, add defaults
+                if len(valid_tags) < 3:
+                    default_tags = ['Adoración', 'Alabanza', 'Fe']
+                    for tag in default_tags:
+                        if tag not in valid_tags:
+                            valid_tags.append(tag)
+                        if len(valid_tags) >= 3:
+                            break
+                
+                analysis['tags'] = valid_tags[:6]  # Max 6 tags
+                
+                logger.info(f"✨ Final analysis: BPM={analysis['bpm']}, Mood={analysis['mood']}, Key={analysis['key']}, Tags={len(analysis['tags'])}")
+                return analysis
+            
+            except json.JSONDecodeError as json_err:
+                logger.error(f"❌ Could not parse AI JSON response: {json_err}")
+                logger.error(f"Raw response: {response[:500]}")
+                if attempt < max_retries - 1:
+                    continue  # Retry
+                # Last attempt, return defaults
+                return {
+                    'song_description': f'Canción de adoración titulada "{title}". Análisis detallado no disponible.',
+                    'bpm': 90,
+                    'key': 'C',
+                    'mood': 'Slow/Intimate',
+                    'theme': 'Adoración y alabanza',
+                    'theme_keywords': ['adoración', 'alabanza', 'Dios'],
+                    'tags': ['Adoración', 'Alabanza', 'Fe']
+                }
         
-        message = UserMessage(text=prompt)
-        response = await llm.send_message(message)
-        
-        # Extract JSON from response
-        json_match = re.search(r'\{[^}]+\}', response, re.DOTALL)
-        if json_match:
-            analysis = json.loads(json_match.group(0))
-            return analysis
-        else:
-            # Fallback
-            return {
-                'bpm': 120,
-                'key': 'C',
-                'mood': 'Slow/Intimate',
-                'theme': 'Worship',
-                'theme_keywords': ['worship', 'praise', 'adoration'],
-                'tags': ['Adoración', 'Alabanza']
-            }
-    except Exception as e:
-        logger.error(f"AI analysis failed: {e}")
-        return {
-            'bpm': 120,
-            'key': 'C',
-            'mood': 'Slow/Intimate',
-            'theme': 'Worship',
-            'theme_keywords': ['worship'],
-            'tags': ['Adoración']
-        }
+        except Exception as e:
+            error_message = str(e).lower()
+            
+            # Check if it's a rate limit error
+            if '429' in error_message or 'too many requests' in error_message or 'rate limit' in error_message:
+                logger.warning(f"⚠️ Rate limit hit on attempt {attempt + 1}/{max_retries}")
+                if attempt < max_retries - 1:
+                    continue  # Retry with backoff
+                else:
+                    logger.error(f"❌ Rate limit exceeded after {max_retries} attempts")
+            else:
+                logger.error(f"❌ AI analysis failed with exception: {e}")
+                logger.error(f"Exception details: {type(e).__name__}: {str(e)}")
+                import traceback
+                logger.error(f"Traceback: {traceback.format_exc()}")
+            
+            # Return defaults only on last attempt
+            if attempt == max_retries - 1:
+                return {
+                    'song_description': f'Canción de adoración titulada "{title}". Error en el análisis automático.',
+                    'bpm': 90,
+                    'key': 'C',
+                    'mood': 'Slow/Intimate',
+                    'theme': 'Adoración',
+                    'theme_keywords': ['adoración'],
+                    'tags': ['Adoración', 'Alabanza', 'Fe']
+                }
+    
+    # If we get here, all retries failed
+    return {
+        'song_description': f'Canción de adoración titulada "{title}". Error en el análisis automático.',
+        'bpm': 90,
+        'key': 'C',
+        'mood': 'Slow/Intimate',
+        'theme': 'Adoración',
+        'theme_keywords': ['adoración'],
+        'tags': ['Adoración', 'Alabanza', 'Fe']
+    }
 
 async def generate_embedding(text: str) -> List[float]:
     """Generate text embedding using Gemini"""
@@ -306,6 +603,152 @@ async def health_check():
             "error": str(e)
         }
 
+# ============================================================================
+# YOUTUBE OAUTH ENDPOINTS
+# ============================================================================
+
+@api_router.get("/auth/youtube/authorize")
+async def youtube_authorize(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Initiate YouTube OAuth flow"""
+    try:
+        flow = Flow.from_client_config(
+            YOUTUBE_CLIENT_CONFIG,
+            scopes=YOUTUBE_SCOPES,
+            redirect_uri=YOUTUBE_CLIENT_CONFIG['web']['redirect_uris'][0]
+        )
+        
+        # Generate authorization URL with state parameter (user ID)
+        authorization_url, state = flow.authorization_url(
+            access_type='offline',
+            include_granted_scopes='true',
+            state=user['uid']  # Store user ID in state for callback
+        )
+        
+        return {
+            "authorization_url": authorization_url,
+            "message": "Redirige al usuario a esta URL para autorizar"
+        }
+    except Exception as e:
+        logger.error(f"OAuth authorization failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/auth/youtube/callback")
+async def youtube_callback(code: str, state: str):
+    """Handle YouTube OAuth callback"""
+    try:
+        flow = Flow.from_client_config(
+            YOUTUBE_CLIENT_CONFIG,
+            scopes=YOUTUBE_SCOPES,
+            redirect_uri=YOUTUBE_CLIENT_CONFIG['web']['redirect_uris'][0]
+        )
+        
+        # Exchange authorization code for credentials
+        flow.fetch_token(code=code)
+        credentials = flow.credentials
+        
+        # Save tokens to Firestore (state contains user_id)
+        user_id = state
+        await save_youtube_oauth_token(user_id, {
+            'token': credentials.token,
+            'refresh_token': credentials.refresh_token,
+            'token_expiry': credentials.expiry.isoformat() if credentials.expiry else None,
+            'scopes': credentials.scopes
+        })
+        
+        # Redirect to frontend success page
+        return RedirectResponse(
+            url=f"exp://localhost:8081?youtube_auth=success",
+            status_code=302
+        )
+    except Exception as e:
+        logger.error(f"OAuth callback failed: {e}")
+        return RedirectResponse(
+            url=f"exp://localhost:8081?youtube_auth=error&message={str(e)}",
+            status_code=302
+        )
+
+@api_router.get("/auth/youtube/status")
+async def youtube_auth_status(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Check if user has valid YouTube OAuth token"""
+    try:
+        token_data = await get_youtube_oauth_token(user['uid'])
+        if not token_data:
+            return {
+                "authenticated": False,
+                "message": "No has autorizado el acceso a YouTube"
+            }
+        
+        # Try to refresh/verify token
+        creds = await refresh_youtube_token(user['uid'])
+        if not creds:
+            return {
+                "authenticated": False,
+                "message": "Token expirado o inválido. Autoriza de nuevo."
+            }
+        
+        return {
+            "authenticated": True,
+            "message": "Autenticado con YouTube",
+            "expires_at": token_data.get('token_expiry')
+        }
+    except Exception as e:
+        logger.error(f"Failed to check YouTube auth status: {e}")
+        return {
+            "authenticated": False,
+            "message": "Error al verificar autenticación"
+        }
+
+@api_router.delete("/auth/youtube/revoke")
+async def youtube_revoke(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Revoke YouTube OAuth token"""
+    try:
+        token_ref = db.collection('youtube_tokens').document(user['uid'])
+        token_ref.delete()
+        return {
+            "success": True,
+            "message": "Autorización de YouTube revocada exitosamente"
+        }
+    except Exception as e:
+        logger.error(f"Failed to revoke YouTube auth: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/auth/youtube/exchange")
+async def youtube_exchange_code(
+    request: YouTubeCodeExchangeRequest,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """Exchange authorization code for tokens (called by mobile app after deep link)"""
+    try:
+        flow = Flow.from_client_config(
+            YOUTUBE_CLIENT_CONFIG,
+            scopes=YOUTUBE_SCOPES,
+            redirect_uri=YOUTUBE_CLIENT_CONFIG['web']['redirect_uris'][0]
+        )
+        
+        # Exchange authorization code for credentials
+        flow.fetch_token(code=request.code)
+        credentials = flow.credentials
+        
+        # Save tokens to Firestore
+        await save_youtube_oauth_token(user['uid'], {
+            'token': credentials.token,
+            'refresh_token': credentials.refresh_token,
+            'token_expiry': credentials.expiry.isoformat() if credentials.expiry else None,
+            'scopes': credentials.scopes
+        })
+        
+        return {
+            "success": True,
+            "message": "YouTube autorizado exitosamente"
+        }
+    except Exception as e:
+        logger.error(f"Token exchange failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Error al intercambiar código: {str(e)}")
+
+# ============================================================================
+# SONGS ENDPOINTS
+# ============================================================================
+
 @api_router.post("/songs/import")
 async def import_song_from_youtube(
     request: YouTubeImportRequest,
@@ -313,6 +756,9 @@ async def import_song_from_youtube(
 ):
     """Import a song from YouTube URL and analyze it with AI"""
     try:
+        # Small delay to avoid rate limiting
+        await asyncio.sleep(0.5)
+        
         # Extract video ID
         video_id = extract_video_id(request.youtube_url)
         
@@ -330,10 +776,10 @@ async def import_song_from_youtube(
         )
         
         # Generate embedding
-        embedding_text = f"{metadata['title']} {lyrics} {metadata['description']} {analysis.get('theme', '')}"
+        embedding_text = f"{metadata['title']} {lyrics} {analysis.get('song_description', '')} {analysis.get('theme', '')}"
         embedding = await generate_embedding(embedding_text)
         
-        # Create song object
+        # Create song object with AI-generated description
         song_metadata = SongMetadata(
             title=metadata['title'],
             artist=metadata['artist'],
@@ -343,7 +789,7 @@ async def import_song_from_youtube(
             mood=analysis.get('mood'),
             theme=analysis.get('theme'),
             lyrics=lyrics,
-            description=metadata['description'],
+            description=analysis.get('song_description', 'Canción de adoración'),  # Use AI-generated description
             embedding=embedding,
             suggested_tags=analysis.get('tags', ['Adoración']),  # AI-suggested tags
             tags=None  # User tags start as None, will be set by manual editing
@@ -401,6 +847,9 @@ async def import_songs_batch(
         
         for url in urls:
             try:
+                # Delay to avoid rate limiting
+                await asyncio.sleep(1)
+                
                 # Skip if already imported
                 if url in existing_urls:
                     failed_songs.append({
@@ -426,10 +875,10 @@ async def import_songs_batch(
                 )
                 
                 # Generate embedding
-                embedding_text = f"{metadata['title']} {lyrics} {metadata['description']} {analysis.get('theme', '')}"
+                embedding_text = f"{metadata['title']} {lyrics} {analysis.get('song_description', '')} {analysis.get('theme', '')}"
                 embedding = await generate_embedding(embedding_text)
                 
-                # Create song object
+                # Create song object with AI-generated description
                 song_metadata = SongMetadata(
                     title=metadata['title'],
                     artist=metadata['artist'],
@@ -439,7 +888,7 @@ async def import_songs_batch(
                     mood=analysis.get('mood'),
                     theme=analysis.get('theme'),
                     lyrics=lyrics,
-                    description=metadata['description'],
+                    description=analysis.get('song_description', 'Canción de adoración'),
                     embedding=embedding,
                     suggested_tags=analysis.get('tags', ['Adoración']),
                     tags=None
@@ -525,106 +974,165 @@ async def import_playlist_from_youtube(
         
         playlist_id = playlist_match.group(1)
         
-        # Use yt-dlp to get playlist videos
-        ydl_opts = {
-            'quiet': True,
-            'no_warnings': True,
-            'extract_flat': True,
-            'playlistend': request.max_songs
-        }
-        
         imported_songs = []
         failed_songs = []
+        playlist_videos = []
+        used_oauth = False
         
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            playlist_info = ydl.extract_info(request.playlist_url, download=False)
+        # Try OAuth first if user is authenticated with YouTube
+        try:
+            logger.info(f"Attempting to fetch playlist {playlist_id} with OAuth...")
+            playlist_videos = await fetch_playlist_with_oauth(request.playlist_url, user['uid'], request.max_songs)
+            used_oauth = True
+            logger.info(f"Successfully fetched {len(playlist_videos)} videos with OAuth")
+        except HTTPException as e:
+            # User not authenticated with YouTube, try public access
+            logger.info(f"OAuth not available ({e.detail}), trying public access...")
+            pass
+        except Exception as e:
+            logger.warning(f"OAuth fetch failed ({str(e)}), falling back to public access...")
+        
+        # If OAuth failed or user not authenticated, try yt-dlp (public/unlisted playlists)
+        if not playlist_videos:
+            ydl_opts = {
+                'quiet': True,
+                'no_warnings': True,
+                'extract_flat': True,
+                'playlistend': request.max_songs
+            }
             
-            if not playlist_info or 'entries' not in playlist_info:
-                raise HTTPException(status_code=400, detail="No se pudieron obtener los videos de la playlist")
-            
-            # Pre-fetch existing URLs to avoid repeated database queries
-            existing_urls_query = db.collection('songs').where('user_id', '==', user['uid']).stream()
-            existing_urls = set()
-            for doc in existing_urls_query:
-                doc_dict = doc.to_dict()
-                if 'metadata' in doc_dict and 'youtube_url' in doc_dict['metadata']:
-                    existing_urls.add(doc_dict['metadata']['youtube_url'])
-            
-            # Note: playlistend in ydl_opts already limits to max_songs
-            for entry in playlist_info['entries']:
-                try:
-                    video_id = entry.get('id')
-                    if not video_id:
-                        continue
+            try:
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    playlist_info = ydl.extract_info(request.playlist_url, download=False)
                     
-                    video_url = f"https://www.youtube.com/watch?v={video_id}"
+                    if not playlist_info or 'entries' not in playlist_info:
+                        raise HTTPException(
+                            status_code=400, 
+                            detail="No se pudieron obtener los videos de la playlist. Si es privada, autoriza tu cuenta de YouTube primero."
+                        )
                     
-                    # Check if song already exists (using pre-fetched set)
-                    if video_url in existing_urls:
-                        continue  # Skip if already imported
+                    # Check if playlist is empty
+                    if not playlist_info['entries'] or len(playlist_info['entries']) == 0:
+                        raise HTTPException(
+                            status_code=400,
+                            detail="La playlist está vacía o no se pudo acceder. Si es privada, autoriza tu cuenta de YouTube."
+                        )
                     
-                    # Fetch metadata
-                    metadata = await fetch_youtube_metadata(video_id)
+                    # Convert to standard format
+                    for entry in playlist_info['entries']:
+                        video_id = entry.get('id')
+                        if video_id:
+                            playlist_videos.append({
+                                'id': video_id,
+                                'title': entry.get('title', 'Unknown'),
+                                'url': f"https://www.youtube.com/watch?v={video_id}"
+                            })
                     
-                    # Fetch captions
-                    lyrics = await fetch_youtube_captions(video_id)
-                    
-                    # Analyze with AI
-                    analysis = await analyze_song_with_ai(
-                        metadata['title'],
-                        lyrics,
-                        metadata['description']
+            except yt_dlp.utils.DownloadError as e:
+                error_msg = str(e).lower()
+                if 'private' in error_msg or 'unavailable' in error_msg or 'forbidden' in error_msg:
+                    raise HTTPException(
+                        status_code=403,
+                        detail="La playlist es privada. Por favor, autoriza tu cuenta de YouTube en la app para acceder a playlists privadas."
                     )
-                    
-                    # Generate embedding
-                    embedding_text = f"{metadata['title']} {lyrics} {metadata['description']} {analysis.get('theme', '')}"
-                    embedding = await generate_embedding(embedding_text)
-                    
-                    # Create song object
-                    song_metadata = SongMetadata(
-                        title=metadata['title'],
-                        artist=metadata['artist'],
-                        youtube_url=video_url,
-                        bpm=analysis.get('bpm'),
-                        key=analysis.get('key'),
-                        mood=analysis.get('mood'),
-                        theme=analysis.get('theme'),
-                        lyrics=lyrics,
-                        description=metadata['description'],
-                        embedding=embedding,
-                        suggested_tags=analysis.get('tags', ['Adoración']),
-                        tags=None
+                else:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Error al acceder a la playlist: {str(e)}. Verifica que el enlace sea correcto."
                     )
-                    
-                    song = Song(
-                        user_id=user['uid'],
-                        metadata=song_metadata,
-                        created_at=datetime.now(),
-                        updated_at=datetime.now()
-                    )
-                    
-                    # Save to Firestore
-                    song_ref = db.collection('songs').document()
-                    song_dict = song.model_dump()
-                    song_dict['id'] = song_ref.id
-                    song_ref.set(song_dict)
-                    
-                    imported_songs.append({
-                        'id': song_ref.id,
-                        'title': metadata['title']
-                    })
-                    
-                except Exception as e:
-                    logger.error(f"Failed to import song {entry.get('title', 'Unknown')}: {e}")
-                    failed_songs.append({
-                        'title': entry.get('title', 'Unknown'),
-                        'error': str(e)
-                    })
+            except HTTPException:
+                raise
+            except Exception as e:
+                logger.error(f"Error extracting playlist: {e}")
+                raise HTTPException(
+                    status_code=500,
+                    detail="Error al procesar la playlist. Si es privada, autoriza tu cuenta de YouTube."
+                )
+        
+        # Pre-fetch existing URLs to avoid repeated database queries
+        existing_urls_query = db.collection('songs').where('user_id', '==', user['uid']).stream()
+        existing_urls = set()
+        for doc in existing_urls_query:
+            doc_dict = doc.to_dict()
+            if 'metadata' in doc_dict and 'youtube_url' in doc_dict['metadata']:
+                existing_urls.add(doc_dict['metadata']['youtube_url'])
+        
+        # Import songs from playlist
+        for video in playlist_videos:
+            try:
+                video_id = video['id']
+                video_url = video['url']
+                
+                # Check if song already exists
+                if video_url in existing_urls:
+                    continue  # Skip if already imported
+                
+                # Fetch metadata
+                metadata = await fetch_youtube_metadata(video_id)
+                
+                # Fetch captions
+                lyrics = await fetch_youtube_captions(video_id)
+                
+                # Analyze with AI
+                analysis = await analyze_song_with_ai(
+                    metadata['title'],
+                    lyrics,
+                    metadata['description']
+                )
+                
+                # Generate embedding
+                embedding_text = f"{metadata['title']} {lyrics} {analysis.get('song_description', '')} {analysis.get('theme', '')}"
+                embedding = await generate_embedding(embedding_text)
+                
+                # Create song object with AI-generated description
+                song_metadata = SongMetadata(
+                    title=metadata['title'],
+                    artist=metadata['artist'],
+                    youtube_url=video_url,
+                    bpm=analysis.get('bpm'),
+                    key=analysis.get('key'),
+                    mood=analysis.get('mood'),
+                    theme=analysis.get('theme'),
+                    lyrics=lyrics,
+                    description=analysis.get('song_description', 'Canción de adoración'),
+                    embedding=embedding,
+                    suggested_tags=analysis.get('tags', ['Adoración']),
+                    tags=None
+                )
+                
+                song = Song(
+                    user_id=user['uid'],
+                    metadata=song_metadata,
+                    created_at=datetime.now(),
+                    updated_at=datetime.now()
+                )
+                
+                # Save to Firestore
+                song_ref = db.collection('songs').document()
+                song_dict = song.model_dump()
+                song_dict['id'] = song_ref.id
+                song_ref.set(song_dict)
+                
+                imported_songs.append({
+                    'id': song_ref.id,
+                    'title': metadata['title']
+                })
+                
+            except Exception as e:
+                error_msg = str(e)
+                video_id = video.get('snippet', {}).get('resourceId', {}).get('videoId', 'Unknown')
+                logger.warning(f"⚠️ Skipping video '{video.get('title', 'Unknown')}' ({video_id}): {error_msg}")
+                failed_songs.append({
+                    'title': video.get('title', 'Unknown'),
+                    'url': f"https://www.youtube.com/watch?v={video_id}" if video_id != 'Unknown' else 'Unknown',
+                    'error': 'Video no disponible' if 'unavailable' in error_msg.lower() else 'Error al procesar'
+                })
         
         return {
             "success": True,
             "imported": len(imported_songs),
             "failed": len(failed_songs),
+            "failed_songs": failed_songs,  # Lista de videos que fallaron
             "songs": imported_songs,
             "message": f"Se importaron {len(imported_songs)} canciones exitosamente."
         }
@@ -692,17 +1200,46 @@ async def update_song(
         
         # Update fields
         update_data = {}
-        if updates.bpm is not None:
-            update_data['metadata.bpm'] = updates.bpm
+        
+        # Auto-adjust BPM when mood changes (if BPM not manually changed)
+        current_mood = song_data.get('metadata', {}).get('mood')
+        current_bpm = song_data.get('metadata', {}).get('bpm', 90)
+        
+        # Check if BPM was actually changed by user (not just sent with same value)
+        bpm_manually_changed = updates.bpm is not None and updates.bpm != current_bpm
+        
+        if updates.mood is not None and updates.mood != current_mood and not bpm_manually_changed:
+            # Mood changed but BPM not manually changed - auto-adjust
+            if current_mood == 'Fast/High-Energy' and updates.mood == 'Slow/Intimate':
+                # Fast → Slow: divide by 2, round up if odd
+                new_bpm = current_bpm // 2
+                if current_bpm % 2 != 0:  # If odd, round up
+                    new_bpm += 1
+                update_data['metadata.bpm'] = new_bpm
+                logger.info(f"Auto-adjusted BPM {current_bpm} → {new_bpm} (Fast→Slow)")
+            elif current_mood == 'Slow/Intimate' and updates.mood == 'Fast/High-Energy':
+                # Slow → Fast: multiply by 2
+                new_bpm = current_bpm * 2
+                update_data['metadata.bpm'] = new_bpm
+                logger.info(f"Auto-adjusted BPM {current_bpm} → {new_bpm} (Slow→Fast)")
+            update_data['metadata.mood'] = updates.mood
+        else:
+            # Normal updates - manual changes respected
+            if updates.bpm is not None and updates.bpm != current_bpm:
+                update_data['metadata.bpm'] = updates.bpm
+            if updates.mood is not None:
+                update_data['metadata.mood'] = updates.mood
+        
         if updates.key is not None:
             update_data['metadata.key'] = updates.key
-        if updates.mood is not None:
-            update_data['metadata.mood'] = updates.mood
         if updates.theme is not None:
             update_data['metadata.theme'] = updates.theme
         if updates.tags is not None:
-            # Manual tag editing - takes priority over AI suggestions
+            # Manual tag editing - user's additional tags
             update_data['metadata.tags'] = updates.tags
+        if updates.suggested_tags is not None:
+            # Allow user to remove AI tags that are incorrect
+            update_data['metadata.suggested_tags'] = updates.suggested_tags
         
         update_data['updated_at'] = datetime.now()
         
@@ -793,8 +1330,11 @@ async def search_songs_by_text(
             return {"songs": songs if not q else []}
         
         # Filter songs by query - search in title, artist, and tags
-        query_lower = q.lower()
+        query_lower = q.lower().strip()
         filtered_songs = []
+        
+        # Check if it's a single word query (potential exact tag match)
+        is_single_word = ' ' not in query_lower
         
         for song in songs:
             metadata = song.get('metadata', {})
@@ -803,10 +1343,13 @@ async def search_songs_by_text(
             
             # Get tags - prefer manual tags over AI suggestions
             tags = metadata.get('tags') or metadata.get('suggested_tags', [])
-            tags_str = ' '.join(tags).lower() if tags else ''
+            tags_lower = [tag.lower() for tag in tags] if tags else []
             
-            # Search in title, artist, and tags
-            if query_lower in title or query_lower in artist or query_lower in tags_str:
+            # If single word query, prioritize exact tag match
+            if is_single_word and query_lower in tags_lower:
+                filtered_songs.append(song)
+            # Otherwise search in all fields
+            elif query_lower in title or query_lower in artist or any(query_lower in tag for tag in tags_lower):
                 filtered_songs.append(song)
         
         return {"songs": filtered_songs}
@@ -934,6 +1477,7 @@ async def link_playlist(
         Success message and linked playlist info if linking, or import results if just importing
     """
     try:
+        logger.info(f"Link playlist request - URL: {request.playlist_url}, Link: {request.link_playlist}")
         # Extract playlist ID from URL
         playlist_match = re.search(r'[?&]list=([^&]+)', request.playlist_url)
         if not playlist_match:
@@ -941,20 +1485,175 @@ async def link_playlist(
         
         playlist_id = playlist_match.group(1)
         
-        # Get playlist info
-        ydl_opts = {
-            'quiet': True,
-            'no_warnings': True,
-            'extract_flat': True,
-            'playlistend': 1  # Just get playlist metadata
-        }
-        
+        # Get playlist info - try OAuth first, then yt-dlp
         playlist_title = None
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            playlist_info = ydl.extract_info(request.playlist_url, download=False)
-            if playlist_info:
-                playlist_title = playlist_info.get('title', 'Unknown Playlist')
+        used_oauth = False
         
+        # Try OAuth first
+        try:
+            logger.info(f"Attempting to access playlist {playlist_id} with OAuth...")
+            playlist_videos = await fetch_playlist_with_oauth(request.playlist_url, user['uid'], max_songs=1)
+            if playlist_videos:
+                # Get playlist title from YouTube API
+                youtube = await get_youtube_service(user['uid'])
+                playlist_response = youtube.playlists().list(
+                    part='snippet',
+                    id=playlist_id
+                ).execute()
+                
+                if 'items' in playlist_response and len(playlist_response['items']) > 0:
+                    playlist_title = playlist_response['items'][0]['snippet']['title']
+                    used_oauth = True
+                    logger.info(f"Successfully accessed playlist '{playlist_title}' with OAuth")
+        except HTTPException as e:
+            logger.info(f"OAuth not available ({e.detail}), trying public access...")
+            pass
+        except Exception as e:
+            logger.warning(f"OAuth fetch failed ({str(e)}), falling back to public access...")
+        
+        # If OAuth failed, try yt-dlp (public/unlisted)
+        if not playlist_title:
+            ydl_opts = {
+                'quiet': True,
+                'no_warnings': True,
+                'extract_flat': True,
+                'playlistend': 1  # Just get playlist metadata
+            }
+            
+            try:
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    playlist_info = ydl.extract_info(request.playlist_url, download=False)
+                    if playlist_info:
+                        playlist_title = playlist_info.get('title', 'Unknown Playlist')
+                    else:
+                        raise HTTPException(
+                            status_code=400,
+                            detail="No se pudo acceder a la playlist. Si es privada, autoriza tu cuenta de YouTube primero."
+                        )
+            except yt_dlp.utils.DownloadError as e:
+                error_msg = str(e).lower()
+                if 'private' in error_msg or 'unavailable' in error_msg or 'forbidden' in error_msg:
+                    raise HTTPException(
+                        status_code=403,
+                        detail="La playlist es privada. Por favor, autoriza tu cuenta de YouTube en la app para acceder a playlists privadas."
+                    )
+                else:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Error al acceder a la playlist: {str(e)}. Verifica que el enlace sea correcto."
+                    )
+        
+        # Import songs from the playlist (regardless of linking or not)
+        imported_songs = []
+        failed_songs = []
+        playlist_videos = []
+        
+        # Fetch playlist videos
+        if used_oauth:
+            # Use OAuth to fetch all videos
+            playlist_videos = await fetch_playlist_with_oauth(request.playlist_url, user['uid'], max_songs=50)
+        else:
+            # Use yt-dlp for public/unlisted playlists
+            ydl_opts = {
+                'quiet': True,
+                'no_warnings': True,
+                'extract_flat': True,
+                'playlistend': 50
+            }
+            
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                playlist_info = ydl.extract_info(request.playlist_url, download=False)
+                if playlist_info and 'entries' in playlist_info:
+                    for entry in playlist_info['entries']:
+                        if entry and entry.get('id'):
+                            playlist_videos.append({
+                                'id': entry.get('id'),
+                                'title': entry.get('title', 'Unknown'),
+                                'url': f"https://www.youtube.com/watch?v={entry.get('id')}"
+                            })
+        
+        # Pre-fetch existing URLs to avoid duplicates
+        existing_urls_query = db.collection('songs').where('user_id', '==', user['uid']).stream()
+        existing_urls = set()
+        for doc in existing_urls_query:
+            doc_dict = doc.to_dict()
+            if 'metadata' in doc_dict and 'youtube_url' in doc_dict['metadata']:
+                existing_urls.add(doc_dict['metadata']['youtube_url'])
+        
+        # Import each song from playlist
+        for video in playlist_videos:
+            try:
+                video_id = video['id']
+                video_url = video['url']
+                
+                # Skip if already exists
+                if video_url in existing_urls:
+                    continue
+                
+                # Fetch metadata
+                metadata = await fetch_youtube_metadata(video_id)
+                
+                # Fetch captions/lyrics
+                lyrics = await fetch_youtube_captions(video_id)
+                
+                # Analyze with AI
+                analysis = await analyze_song_with_ai(
+                    metadata['title'],
+                    lyrics,
+                    metadata['description']
+                )
+                
+                # Generate embedding
+                embedding_text = f"{metadata['title']} {lyrics} {analysis.get('song_description', '')} {analysis.get('theme', '')}"
+                embedding = await generate_embedding(embedding_text)
+                
+                # Create song object
+                song_metadata = SongMetadata(
+                    title=metadata['title'],
+                    artist=metadata['artist'],
+                    youtube_url=video_url,
+                    bpm=analysis.get('bpm'),
+                    key=analysis.get('key'),
+                    mood=analysis.get('mood'),
+                    theme=analysis.get('theme'),
+                    lyrics=lyrics,
+                    description=analysis.get('song_description', 'Canción de adoración'),
+                    embedding=embedding,
+                    suggested_tags=analysis.get('tags', ['Adoración']),
+                    tags=None
+                )
+                
+                song = Song(
+                    user_id=user['uid'],
+                    metadata=song_metadata,
+                    created_at=datetime.now(),
+                    updated_at=datetime.now()
+                )
+                
+                # Save to Firestore
+                song_ref = db.collection('songs').document()
+                song_dict = song.model_dump()
+                song_dict['id'] = song_ref.id
+                song_ref.set(song_dict)
+                
+                imported_songs.append({
+                    'id': song_ref.id,
+                    'title': metadata['title']
+                })
+                
+                # Add to existing URLs set
+                existing_urls.add(video_url)
+                
+            except Exception as e:
+                error_msg = str(e)
+                logger.warning(f"⚠️ Skipping video '{video.get('title', 'Unknown')}' ({video_id}): {error_msg}")
+                failed_songs.append({
+                    'title': video.get('title', 'Unknown'),
+                    'url': video_url,
+                    'error': 'Video no disponible' if 'unavailable' in error_msg.lower() else 'Error al procesar'
+                })
+        
+        # If linking, save playlist reference
         if request.link_playlist:
             # Check if user already has a linked playlist
             existing_link = db.collection('linked_playlists').where('user_id', '==', user['uid']).limit(1).stream()
@@ -993,16 +1692,22 @@ async def link_playlist(
             return {
                 "success": True,
                 "linked": True,
+                "imported": len(imported_songs),
+                "failed": len(failed_songs),
+                "failed_songs": failed_songs,  # Lista de videos que fallaron
                 "playlist_id": link_id,
                 "playlist_title": playlist_title,
-                "message": "Playlist vinculada exitosamente. Se sincronizará automáticamente."
+                "message": f"Playlist vinculada. Se importaron {len(imported_songs)} canciones exitosamente."
             }
         else:
             # Just import songs without linking
             return {
                 "success": True,
                 "linked": False,
-                "message": "Canciones importadas sin vincular playlist."
+                "imported": len(imported_songs),
+                "failed": len(failed_songs),
+                "failed_songs": failed_songs,  # Lista de videos que fallaron
+                "message": f"Se importaron {len(imported_songs)} canciones exitosamente."
             }
             
     except HTTPException:
@@ -1303,7 +2008,7 @@ async def get_ai_suggestions(
         
         # Build song list for AI
         song_list = []
-        for i, song in enumerate(filtered_songs[:15]):  # Limit to 15 songs for prompt
+        for i, song in enumerate(filtered_songs[:20]):  # Limit to 20 songs for prompt
             metadata = song.get('metadata', {})
             song_list.append(f"{i+1}. {metadata.get('title', 'Sin título')} - BPM: {metadata.get('bpm', 'N/A')}, Tonalidad: {metadata.get('key', 'N/A')}, Tema: {metadata.get('theme', 'N/A')}")
         
@@ -1320,14 +2025,14 @@ Tipo de bloque: {block_names.get(request.block_type, request.block_type)}
 Canciones disponibles en la biblioteca:
 {chr(10).join(song_list)}
 
-Basándote en el tema del sermón y el tipo de bloque, sugiere las 3 mejores canciones de la lista.
+Basándote en el tema del sermón y el tipo de bloque, sugiere MÍNIMO 5 canciones de la lista (si hay suficientes disponibles).
 Responde ÚNICAMENTE en este formato JSON:
 {{
-  "suggestions": [1, 2, 3],
+  "suggestions": [1, 2, 3, 4, 5],
   "reasoning": "Breve explicación en español de por qué estas canciones son apropiadas"
 }}
 
-Donde los números son los índices de las canciones sugeridas."""
+Donde los números son los índices de las canciones sugeridas (mínimo 5, máximo 8)."""
 
         message = UserMessage(text=prompt)
         response = await llm.send_message(message)
@@ -1354,21 +2059,23 @@ Donde los números son los índices de las canciones sugeridas."""
         except:
             pass
         
-        # Fallback: return first 3 filtered songs
+        # Fallback: return first 5 filtered songs (or all if less than 5)
+        fallback_count = min(5, len(filtered_songs))
         return {
-            "suggestions": filtered_songs[:3],
+            "suggestions": filtered_songs[:fallback_count],
             "ai_message": f"Sugerencias basadas en el tipo de bloque ({request.block_type})",
             "source": "fallback"
         }
         
     except Exception as e:
         logger.error(f"AI suggestions failed: {e}")
-        # Return fallback suggestions from library
+        # Return fallback suggestions from library (minimum 5 if available)
         try:
             songs_ref = db.collection('songs').where('user_id', '==', user['uid'])
-            all_songs = [doc.to_dict() for doc in songs_ref.stream()][:3]
+            all_songs = [doc.to_dict() for doc in songs_ref.stream()]
+            fallback_count = min(5, len(all_songs))
             return {
-                "suggestions": all_songs,
+                "suggestions": all_songs[:fallback_count],
                 "ai_message": "Sugerencias de tu biblioteca",
                 "source": "fallback"
             }
@@ -1440,3 +2147,22 @@ app.add_middleware(
 @app.on_event("shutdown")
 async def shutdown():
     logger.info("Shutting down...")
+
+# ============================================================================
+# SERVER STARTUP
+# ============================================================================
+
+if __name__ == "__main__":
+    import uvicorn
+    port = int(os.getenv('PORT', 8000))
+    host = os.getenv('HOST', '0.0.0.0')
+    
+    logger.info(f"🚀 Starting server on {host}:{port}")
+    logger.info("📝 API Documentation available at: http://localhost:8000/docs")
+    
+    uvicorn.run(
+        app,
+        host=host,
+        port=port,
+        log_level="info"
+    )

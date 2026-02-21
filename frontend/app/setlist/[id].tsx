@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  Alert,
   Share,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -16,6 +15,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../lib/api';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { CustomAlert, useCustomAlert } from '../../components/CustomAlert';
 
 // Musical keys for display
 const MUSICAL_KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -69,6 +69,7 @@ export default function SetlistDetailScreen() {
   const params = useLocalSearchParams();
   const router = useRouter();
   const { getIdToken } = useAuth();
+  const { alertState, showAlert, hideAlert } = useCustomAlert();
   
   const [setlist, setSetlist] = useState<SetlistDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -90,7 +91,7 @@ export default function SetlistDetailScreen() {
       }
     } catch (error: any) {
       console.error('Error loading setlist:', error);
-      Alert.alert('Error', 'No se pudo cargar la lista');
+      showAlert('Error', 'No se pudo cargar la lista', [{ text: 'OK' }], 'alert-circle');
     } finally {
       setLoading(false);
     }
@@ -129,47 +130,55 @@ export default function SetlistDetailScreen() {
       const blockKey = block.blockKey;
       
       songsHTML += `
-        <div style="margin-bottom: 24px; page-break-inside: avoid;">
-          <div style="background-color: ${color}; color: white; padding: 12px 16px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-weight: bold; font-size: 15px;">${blockLabels[block.type] || block.type}</span>
-            ${blockKey ? `<span style="background: rgba(255,255,255,0.25); padding: 4px 10px; border-radius: 12px; font-size: 12px;">Tono: ${getDisplayKey(blockKey)}</span>` : ''}
+        <div style="margin-bottom: 28px; page-break-inside: avoid;">
+          <div style="background-color: ${color}; color: white; padding: 14px 18px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-weight: bold; font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px;">${blockLabels[block.type] || block.type}</span>
+            ${blockKey ? `<span style="background: rgba(255,255,255,0.3); padding: 6px 12px; border-radius: 4px; font-size: 13px; font-weight: 600;">Tono: ${getDisplayKey(blockKey)}</span>` : ''}
           </div>
-          <div style="border: 2px solid ${color}; border-top: none; border-radius: 0 0 8px 8px;">
+          <table style="width: 100%; border-collapse: collapse; border: 2px solid ${color}; background: white;">
+            <thead>
+              <tr style="background: #f8f9fa; border-bottom: 2px solid ${color};">
+                <th style="padding: 10px; text-align: left; width: 40px; font-size: 11px; color: #666; font-weight: 600;">#</th>
+                <th style="padding: 10px; text-align: left; font-size: 11px; color: #666; font-weight: 600;">CANCIÓN</th>
+                <th style="padding: 10px; text-align: center; width: 80px; font-size: 11px; color: #666; font-weight: 600;">TONO</th>
+                <th style="padding: 10px; text-align: center; width: 70px; font-size: 11px; color: #666; font-weight: 600;">BPM</th>
+              </tr>
+            </thead>
+            <tbody>
       `;
       
       block.songs.forEach((song, index) => {
         const originalKey = song.metadata?.key;
         const customKey = song.customKey;
         const effectiveKey = customKey || block.blockKey || originalKey;
-        const isCustom = customKey && customKey !== originalKey;
         const hasKeyMismatch = customKey && block.blockKey && customKey !== block.blockKey;
+        const keyNote = hasKeyMismatch ? ' *' : '';
         
         songsHTML += `
-          <div style="padding: 14px 16px; border-bottom: ${index < block.songs.length - 1 ? '1px solid #eee' : 'none'}; display: flex; align-items: flex-start;">
-            <div style="min-width: 28px; height: 28px; background: ${color}; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 12px; margin-right: 12px;">${index + 1}</div>
-            <div style="flex: 1;">
-              ${hasKeyMismatch ? `
-                <div style="background: #FFF3E0; border-left: 4px solid #FF6B35; padding: 6px 10px; margin-bottom: 8px; font-size: 11px; color: #FF6B35; font-weight: 600;">
-                  ⚠️ TONO DIFERENTE AL BLOQUE: ${getDisplayKey(customKey)}
-                </div>
-              ` : ''}
-              <div style="font-weight: 600; font-size: 14px; margin-bottom: 2px;">${song.metadata?.title || 'Sin título'}</div>
-              <div style="color: #666; font-size: 12px; margin-bottom: 6px;">${song.metadata?.artist || 'Artista desconocido'}</div>
-              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                ${effectiveKey ? `
-                  <span style="background: ${hasKeyMismatch ? '#FF6B35' : (isCustom ? '#6B46C1' : color)}; color: white; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;">
-                    ${(hasKeyMismatch || isCustom) ? '🎵 ' : ''}${getDisplayKey(effectiveKey)}
-                  </span>
-                ` : ''}
-                ${isCustom && originalKey ? `<span style="background: #eee; color: #666; padding: 3px 8px; border-radius: 4px; font-size: 10px;">Original: ${originalKey}</span>` : ''}
-                ${song.metadata?.bpm ? `<span style="background: #eee; color: #666; padding: 3px 8px; border-radius: 4px; font-size: 11px;">${song.metadata.bpm} BPM</span>` : ''}
-              </div>
-            </div>
-          </div>
+          <tr style="border-bottom: 1px solid #e9ecef;">
+            <td style="padding: 12px 10px; text-align: center; font-weight: bold; color: ${color}; font-size: 13px;">${index + 1}</td>
+            <td style="padding: 12px 10px;">
+              <div style="font-weight: 600; font-size: 14px; margin-bottom: 3px; color: #212529;">${song.metadata?.title || 'Sin título'}</div>
+              <div style="color: #6c757d; font-size: 12px;">${song.metadata?.artist || 'Artista desconocido'}</div>
+              ${hasKeyMismatch ? `<div style="color: ${color}; font-size: 11px; font-weight: 600; margin-top: 4px;">* Tono modificado</div>` : ''}
+            </td>
+            <td style="padding: 12px 10px; text-align: center;">
+              ${effectiveKey ? `
+                <span style="font-weight: 700; font-size: 13px; color: ${hasKeyMismatch ? color : '#212529'};">${getDisplayKey(effectiveKey)}${keyNote}</span>
+              ` : '<span style="color: #adb5bd; font-size: 12px;">-</span>'}
+            </td>
+            <td style="padding: 12px 10px; text-align: center; font-size: 13px; color: #495057;">
+              ${song.metadata?.bpm || '<span style="color: #adb5bd;">-</span>'}
+            </td>
+          </tr>
         `;
       });
       
-      songsHTML += `</div></div>`;
+      songsHTML += `
+            </tbody>
+          </table>
+        </div>
+      `;
     });
 
     return `
@@ -187,46 +196,57 @@ export default function SetlistDetailScreen() {
             }
             .header {
               text-align: center;
-              margin-bottom: 30px;
-              padding-bottom: 20px;
-              border-bottom: 3px solid #6B46C1;
+              margin-bottom: 32px;
+              padding-bottom: 16px;
+              border-bottom: 2px solid #6B46C1;
             }
             .title {
-              font-size: 26px;
+              font-size: 24px;
               font-weight: bold;
-              color: #6B46C1;
+              color: #212529;
               margin-bottom: 8px;
             }
             .theme {
-              font-size: 16px;
-              color: #666;
-              font-style: italic;
+              font-size: 14px;
+              color: #6c757d;
+              margin-bottom: 6px;
             }
             .date {
-              font-size: 12px;
-              color: #999;
-              margin-top: 10px;
-            }
-            .legend {
-              background: #f8f8f8;
-              padding: 12px 16px;
-              border-radius: 8px;
-              margin-bottom: 24px;
               font-size: 11px;
-              color: #666;
+              color: #adb5bd;
+              margin-top: 8px;
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
             }
-            .legend-title {
-              font-weight: bold;
+            .instructions {
+              background: #f8f9fa;
+              border-left: 4px solid #6B46C1;
+              padding: 14px 16px;
+              margin-bottom: 28px;
+              font-size: 11px;
+              line-height: 1.6;
+            }
+            .instructions-title {
+              font-weight: 700;
               margin-bottom: 6px;
-              color: #333;
+              color: #212529;
+              font-size: 12px;
+            }
+            .instructions ul {
+              margin: 8px 0 0 0;
+              padding-left: 20px;
+              color: #495057;
+            }
+            .instructions li {
+              margin-bottom: 4px;
             }
             .footer {
               text-align: center;
-              margin-top: 30px;
+              margin-top: 40px;
               padding-top: 20px;
-              border-top: 1px solid #eee;
-              font-size: 11px;
-              color: #999;
+              border-top: 1px solid #dee2e6;
+              font-size: 10px;
+              color: #adb5bd;
             }
           </style>
         </head>
@@ -237,15 +257,20 @@ export default function SetlistDetailScreen() {
             <div class="date">${formatDate(setlist.created_at)}</div>
           </div>
           
-          <div class="legend">
-            <div class="legend-title">Leyenda de Tonos:</div>
-            🎵 = Tono personalizado | Sin emoji = Tono del bloque o original
+          <div class="instructions">
+            <div class="instructions-title">INDICACIONES PARA MÚSICOS Y CANTANTES:</div>
+            <ul>
+              <li>Los tonos indicados son los que deben tocarse/cantarse</li>
+              <li>Canciones marcadas con asterisco (*) tienen tono modificado del bloque</li>
+              <li>BPM: Tempo en pulsos por minuto</li>
+              <li>Seguir el orden establecido en cada bloque</li>
+            </ul>
           </div>
           
           ${songsHTML}
           
           <div class="footer">
-            Generado con Worship List • Iglesia Cuadrangular
+            Generado con Worship List · Iglesia Cuadrangular
           </div>
         </body>
       </html>
@@ -271,11 +296,11 @@ export default function SetlistDetailScreen() {
           UTI: 'com.adobe.pdf',
         });
       } else {
-        Alert.alert('Éxito', 'PDF generado correctamente');
+        showAlert('Éxito', 'PDF generado correctamente', [{ text: 'OK' }], 'checkmark-circle');
       }
     } catch (error: any) {
       console.error('Export error:', error);
-      Alert.alert('Error', 'No se pudo exportar el PDF');
+      showAlert('Error', 'No se pudo exportar el PDF', [{ text: 'OK' }], 'alert-circle');
     } finally {
       setExporting(false);
     }
@@ -354,9 +379,9 @@ export default function SetlistDetailScreen() {
               <View style={styles.songInfo}>
                 {hasKeyMismatch && (
                   <View style={styles.keyMismatchAlert}>
-                    <Ionicons name="warning" size={16} color="#FF6B35" />
+                    <Ionicons name="musical-note" size={16} color="#2196F3" />
                     <Text style={styles.keyMismatchText}>
-                      ⚠️ Tono diferente al bloque: {getDisplayKey(customKey)}
+                      🎵 Tono personalizado: {getDisplayKey(customKey)}
                     </Text>
                   </View>
                 )}
@@ -369,7 +394,7 @@ export default function SetlistDetailScreen() {
                 <View style={styles.songMeta}>
                   {effectiveKey && (
                     <View style={[styles.metaBadge, { 
-                      backgroundColor: hasKeyMismatch ? '#FF6B35' : (isCustom ? QuadrangularTheme.purple : color) 
+                      backgroundColor: hasKeyMismatch ? '#2196F3' : (isCustom ? QuadrangularTheme.purple : color) 
                     }]}>
                       <Text style={styles.metaBadgeText}>
                         {(hasKeyMismatch || isCustom) ? '🎵 ' : ''}{getDisplayKey(effectiveKey)}
@@ -461,6 +486,15 @@ export default function SetlistDetailScreen() {
           )}
         </TouchableOpacity>
       </ScrollView>
+
+      <CustomAlert
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        buttons={alertState.buttons}
+        icon={alertState.icon}
+        onDismiss={hideAlert}
+      />
     </View>
   );
 }
@@ -610,7 +644,7 @@ const styles = StyleSheet.create({
   keyMismatchAlert: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF3E0',
+    backgroundColor: '#E3F2FD',
     padding: 8,
     borderRadius: 6,
     marginBottom: 6,
@@ -618,7 +652,7 @@ const styles = StyleSheet.create({
   },
   keyMismatchText: {
     fontSize: 11,
-    color: '#FF6B35',
+    color: '#1976D2',
     fontWeight: '600',
     flex: 1,
   },

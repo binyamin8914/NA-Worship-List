@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, initializeAuth, getReactNativePersistence } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
@@ -46,4 +47,7 @@ if (Platform.OS === 'web') {
 const db = getFirestore(app);
 console.log('✅ Firestore initialized');
 
-export { app, auth, db };
+const storage = getStorage(app);
+console.log('✅ Firebase Storage initialized');
+
+export { app, auth, db, storage };

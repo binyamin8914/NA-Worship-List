@@ -1,0 +1,275 @@
+import React from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { QuadrangularTheme } from '../../constants/theme';
+import { SetlistBlock, SetlistSong, getDisplayKey } from './types';
+
+interface SetlistBlockComponentProps {
+  block: SetlistBlock;
+  onAddSong: (block: SetlistBlock) => void;
+  onRemoveSong: (blockType: string, songIndex: number) => void;
+  onOpenBlockKeySelector: (blockType: string) => void;
+  onOpenSongKeySelector: (blockType: string, songIndex: number) => void;
+}
+
+export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
+  block,
+  onAddSong,
+  onRemoveSong,
+  onOpenBlockKeySelector,
+  onOpenSongKeySelector,
+}) => {
+  return (
+    <View style={styles.blockContainer}>
+      <View style={[styles.blockHeader, { backgroundColor: block.color }]}>
+        <Text style={styles.blockTitle}>{block.title}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {block.blockKey && (
+            <View style={styles.blockKeyBadge}>
+              <Text style={styles.blockKeyText}>{getDisplayKey(block.blockKey)}</Text>
+            </View>
+          )}
+          <TouchableOpacity onPress={() => onOpenBlockKeySelector(block.type)}>
+            <Ionicons name="musical-notes" size={18} color="#fff" />
+          </TouchableOpacity>
+          <Text style={styles.blockCount}>
+            {block.songs.length}/{block.maxSongs}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.blockContent}>
+        {block.songs.map((song: SetlistSong, index: number) => {
+          const displayKey = song.customKey || block.blockKey || song.metadata?.key;
+          const originalKey = song.metadata?.key;
+          const isKeyChanged = displayKey && originalKey && displayKey !== originalKey;
+          const hasCustomKey = song.customKey !== null && song.customKey !== undefined;
+
+          return (
+            <View key={index} style={styles.songCard}>
+              <View style={styles.songCardHeader}>
+                <TouchableOpacity 
+                  onPress={() => onOpenSongKeySelector(block.type, index)}
+                  style={[
+                    styles.keyButton,
+                    hasCustomKey && { backgroundColor: block.color + '15', borderColor: block.color }
+                  ]}
+                >
+                  <Ionicons 
+                    name={hasCustomKey ? "musical-notes" : "musical-note-outline"} 
+                    size={hasCustomKey ? 18 : 16} 
+                    color={hasCustomKey ? block.color : QuadrangularTheme.text.secondary} 
+                  />
+                  {hasCustomKey && (
+                    <Text style={[styles.keyButtonText, { color: block.color }]}>
+                      {getDisplayKey(song.customKey)}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+                <View style={styles.songCardInfo}>
+                  <Text style={styles.songCardTitle} numberOfLines={1}>
+                    {song.metadata?.title || 'Sin título'}
+                  </Text>
+                  <Text style={styles.songCardArtist} numberOfLines={1}>
+                    {song.metadata?.artist || 'Artista desconocido'}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.removeSongButton}
+                  onPress={() => onRemoveSong(block.type, index)}
+                >
+                  <Ionicons name="close-circle" size={22} color={QuadrangularTheme.text.disabled} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.songMetadata}>
+                {displayKey && (
+                  <View style={[
+                    styles.metadataBadge,
+                    isKeyChanged && { backgroundColor: block.color, opacity: 0.2 }
+                  ]}>
+                    <Text style={[
+                      styles.metadataText,
+                      isKeyChanged && { color: block.color, fontWeight: '700' }
+                    ]}>
+                      {getDisplayKey(displayKey)}
+                    </Text>
+                  </View>
+                )}
+
+                {isKeyChanged && originalKey && (
+                  <View style={styles.metadataBadge}>
+                    <Text style={styles.metadataText}>Original: {originalKey}</Text>
+                  </View>
+                )}
+
+                {song.metadata?.bpm && (
+                  <View style={styles.metadataBadge}>
+                    <Text style={styles.metadataText}>{song.metadata.bpm} BPM</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          );
+        })}
+
+        {/* Show prompt to assign block key when songs are added but no block key */}
+        {block.songs.length > 0 && !block.blockKey && (
+          <TouchableOpacity 
+            style={[styles.assignKeyPrompt, { borderColor: block.color }]}
+            onPress={() => onOpenBlockKeySelector(block.type)}
+          >
+            <Ionicons name="musical-notes-outline" size={20} color={block.color} />
+            <Text style={[styles.assignKeyText, { color: block.color }]}>
+              Asignar tono principal a este bloque
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {block.songs.length < block.maxSongs && (
+          <TouchableOpacity
+            style={[styles.addSongButton, { borderColor: block.color }]}
+            onPress={() => onAddSong(block)}
+          >
+            <Ionicons name="add-circle" size={28} color={block.color} />
+            <Text style={[styles.addSongText, { color: block.color }]}>
+              Agregar Canción
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  blockContainer: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.background.card,
+  },
+  blockHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 12,
+  },
+  blockTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#fff',
+    letterSpacing: 0.5,
+  },
+  blockCount: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  blockKeyBadge: {
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+  },
+  blockKeyText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  blockContent: {
+    backgroundColor: QuadrangularTheme.background.secondary,
+    padding: 8,
+    gap: 8,
+  },
+  songCard: {
+    backgroundColor: QuadrangularTheme.background.card,
+    borderRadius: 8,
+    padding: 10,
+  },
+  songCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  keyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.background.primary,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.background.card,
+    gap: 4,
+  },
+  keyButtonText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  songCardInfo: {
+    flex: 1,
+    marginLeft: 10,
+  },
+  songCardTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
+    marginBottom: 2,
+  },
+  songCardArtist: {
+    fontSize: 12,
+    color: QuadrangularTheme.text.secondary,
+  },
+  removeSongButton: {
+    padding: 4,
+  },
+  songMetadata: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  metadataBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.background.primary,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+    gap: 3,
+  },
+  metadataText: {
+    fontSize: 10,
+    color: QuadrangularTheme.text.secondary,
+    fontWeight: '500',
+  },
+  assignKeyPrompt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: QuadrangularTheme.background.card,
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    gap: 8,
+  },
+  assignKeyText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  addSongButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    gap: 6,
+  },
+  addSongText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+});

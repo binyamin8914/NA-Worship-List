@@ -15,9 +15,8 @@ export default function WelcomeScreen() {
   const { user } = useAuth();
   const router = useRouter();
 
-  // Extract user email or name
-  const userEmail = user?.email || '';
-  const userName = userEmail.split('@')[0]; // Simple name from email
+  // Get user display name or fallback to email
+  const userName = user?.displayName || user?.email?.split('@')[0] || 'Usuario';
 
   const handleEnter = () => {
     router.replace('/(tabs)/planner');
