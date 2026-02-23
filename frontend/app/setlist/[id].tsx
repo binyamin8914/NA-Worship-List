@@ -269,8 +269,13 @@ export default function SetlistDetailScreen() {
           
           ${songsHTML}
           
+          <div style="text-align: center; margin-top: 32px; font-size: 11px; color: #495057; line-height: 1.5;">
+            Cantad Alegres a Dios, Habitantes de toda la Tierra - Salmos 100:1<br />
+            Bendiciones
+          </div>
+          
           <div class="footer">
-            Generado con Worship List · Iglesia Cuadrangular
+            Generado con Worship List
           </div>
         </body>
       </html>

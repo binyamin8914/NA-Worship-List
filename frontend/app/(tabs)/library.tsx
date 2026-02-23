@@ -1212,7 +1212,7 @@ export default function LibraryScreen() {
 
                 <View style={styles.metadataRow}>
                   <View style={styles.metadataColumn}>
-                    <View style={styles.bpmHeader}>
+                    <View style={styles.fieldHeader}>
                       <Text style={styles.detailLabel}>BPM</Text>
                       <View style={styles.switchContainer}>
                         <Text style={styles.switchLabel}>Manual</Text>
@@ -1241,7 +1241,9 @@ export default function LibraryScreen() {
                   </View>
                   
                   <View style={styles.metadataColumn}>
-                    <Text style={styles.detailLabel}>Tono</Text>
+                    <View style={styles.fieldHeader}>
+                      <Text style={styles.detailLabel}>Tono</Text>
+                    </View>
                     <TextInput
                       style={styles.smallInput}
                       placeholder="C, G, Am"
@@ -1821,10 +1823,11 @@ const styles = StyleSheet.create({
   metadataColumn: {
     flex: 1,
   },
-  bpmHeader: {
+  fieldHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    minHeight: 32,
     marginBottom: 6,
   },
   switchContainer: {

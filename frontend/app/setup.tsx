@@ -141,6 +141,71 @@ export default function SetupScreen() {
         </View>
       </View>
 
+      {/* Tema del Sermón */}
+      <View style={styles.compactSection}>
+        <Text style={[styles.blockTitle, { marginBottom: 10 }]}>{Texts.setup.theme}</Text>
+        <View style={styles.inputContainer}>
+          <Ionicons
+            name="bulb-outline"
+            size={18}
+            color={QuadrangularTheme.dark.text.secondary}
+            style={styles.inputIcon}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder={Texts.setup.themePlaceholder}
+            placeholderTextColor={QuadrangularTheme.dark.text.disabled}
+            value={theme}
+            onChangeText={setTheme}
+          />
+        </View>
+      </View>
+
+      {/* Bloque: Otros */}
+      <View style={styles.compactSection}>
+        <View style={styles.blockRowSpaceBetween}>
+          <View style={styles.blockRow}>
+            <View style={[styles.blockIndicator, { backgroundColor: QuadrangularTheme.yellow }]} />
+            <Text style={styles.blockTitle}>Otros (Especial)</Text>
+          </View>
+          <Switch
+            value={others}
+            onValueChange={setOthers}
+            trackColor={{ false: QuadrangularTheme.dark.background.card, true: QuadrangularTheme.yellow }}
+            thumbColor={others ? '#fff' : QuadrangularTheme.dark.text.disabled}
+            ios_backgroundColor={QuadrangularTheme.dark.background.card}
+          />
+        </View>
+        {others && (
+          <View style={{ marginTop: 10, gap: 10 }}>
+            <View>
+              <Text style={[styles.blockTitle, { fontSize: 13, marginBottom: 8 }]}>Cantidad de canciones</Text>
+              <SegmentedControl
+                options={[1, 2, 3, 4, 5]}
+                value={othersCount}
+                onChange={setOthersCount}
+                color={QuadrangularTheme.yellow}
+              />
+            </View>
+            <View style={styles.inputContainer}>
+              <Ionicons
+                name="pencil-outline"
+                size={18}
+                color={QuadrangularTheme.dark.text.secondary}
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder='Motivo: Ej: "Especial", "Presentación de bebés", etc.'
+                placeholderTextColor={QuadrangularTheme.dark.text.disabled}
+                value={othersReason}
+                onChangeText={setOthersReason}
+              />
+            </View>
+          </View>
+        )}
+      </View>
+
       {/* Bloque: Canciones Rápidas */}
       <View style={styles.compactSection}>
         <View style={styles.blockRow}>
@@ -220,70 +285,6 @@ export default function SetupScreen() {
         </View>
       </View>
 
-      {/* Bloque: Otros */}
-      <View style={styles.compactSection}>
-        <View style={styles.blockRowSpaceBetween}>
-          <View style={styles.blockRow}>
-            <View style={[styles.blockIndicator, { backgroundColor: QuadrangularTheme.yellow }]} />
-            <Text style={styles.blockTitle}>Otros (Especial)</Text>
-          </View>
-          <Switch
-            value={others}
-            onValueChange={setOthers}
-            trackColor={{ false: QuadrangularTheme.dark.background.card, true: QuadrangularTheme.yellow }}
-            thumbColor={others ? '#fff' : QuadrangularTheme.dark.text.disabled}
-            ios_backgroundColor={QuadrangularTheme.dark.background.card}
-          />
-        </View>
-        {others && (
-          <View style={{ marginTop: 10, gap: 10 }}>
-            <View>
-              <Text style={[styles.blockTitle, { fontSize: 13, marginBottom: 8 }]}>Cantidad de canciones</Text>
-              <SegmentedControl
-                options={[1, 2, 3, 4, 5]}
-                value={othersCount}
-                onChange={setOthersCount}
-                color={QuadrangularTheme.yellow}
-              />
-            </View>
-            <View style={styles.inputContainer}>
-              <Ionicons
-                name="pencil-outline"
-                size={18}
-                color={QuadrangularTheme.dark.text.secondary}
-                style={styles.inputIcon}
-              />
-              <TextInput
-                style={styles.input}
-                placeholder='Motivo: Ej: "Especial", "Presentación de bebés", etc.'
-                placeholderTextColor={QuadrangularTheme.dark.text.disabled}
-                value={othersReason}
-                onChangeText={setOthersReason}
-              />
-            </View>
-          </View>
-        )}
-      </View>
-
-      {/* Tema del Sermón */}
-      <View style={styles.compactSection}>
-        <Text style={[styles.blockTitle, { marginBottom: 10 }]}>{Texts.setup.theme}</Text>
-        <View style={styles.inputContainer}>
-          <Ionicons
-            name="bulb-outline"
-            size={18}
-            color={QuadrangularTheme.dark.text.secondary}
-            style={styles.inputIcon}
-          />
-          <TextInput
-            style={styles.input}
-            placeholder={Texts.setup.themePlaceholder}
-            placeholderTextColor={QuadrangularTheme.dark.text.disabled}
-            value={theme}
-            onChangeText={setTheme}
-          />
-        </View>
-      </View>
 
       <TouchableOpacity style={styles.continueButton} onPress={handleContinue}>
         <Text style={styles.continueButtonText}>{Texts.setup.continue}</Text>
