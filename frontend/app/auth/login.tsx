@@ -9,11 +9,12 @@ import {
   Platform,
   ActivityIndicator,
   Image,
+  useColorScheme,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme, Texts } from '../../constants/theme';
+import { QuadrangularTheme, Texts, getTheme } from '../../constants/theme';
 import { CustomAlert, useCustomAlert } from '../../components/CustomAlert';
 
 export default function LoginScreen() {
@@ -23,6 +24,8 @@ export default function LoginScreen() {
   const { signIn } = useAuth();
   const router = useRouter();
   const { alertState, showAlert, hideAlert } = useCustomAlert();
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -47,7 +50,7 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: theme.background.primary }]}
     >
       <View style={styles.content}>
         <View style={styles.header}>
@@ -62,17 +65,18 @@ export default function LoginScreen() {
             />
             */}
           </View>
-          <Text style={styles.title}>Worship List</Text>
-          <Text style={styles.subtitle}>{Texts.auth.signInToContinue}</Text>
+          <Text style={[styles.title, { color: theme.text.primary }]}>Worship List</Text>
+          <Text style={[styles.subtitle, { color: theme.text.secondary }]}>{Texts.auth.signInToContinue}</Text>
         </View>
 
         <View style={styles.form}>
-          <View style={styles.inputContainer}>
-            <Ionicons name="mail-outline" size={20} color={QuadrangularTheme.text.secondary} style={styles.inputIcon} />
+          <View style={[styles.inputContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}
+          >
+            <Ionicons name="mail-outline" size={20} color={theme.text.secondary} style={styles.inputIcon} />
             <TextInput
-              style={styles.input}
+              style={[styles.input, { color: theme.text.primary }]}
               placeholder={Texts.auth.email}
-              placeholderTextColor={QuadrangularTheme.text.disabled}
+              placeholderTextColor={theme.text.disabled}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -80,12 +84,13 @@ export default function LoginScreen() {
             />
           </View>
 
-          <View style={styles.inputContainer}>
-            <Ionicons name="lock-closed-outline" size={20} color={QuadrangularTheme.text.secondary} style={styles.inputIcon} />
+          <View style={[styles.inputContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}
+          >
+            <Ionicons name="lock-closed-outline" size={20} color={theme.text.secondary} style={styles.inputIcon} />
             <TextInput
-              style={styles.input}
+              style={[styles.input, { color: theme.text.primary }]}
               placeholder={Texts.auth.password}
-              placeholderTextColor={QuadrangularTheme.text.disabled}
+              placeholderTextColor={theme.text.disabled}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -106,7 +111,7 @@ export default function LoginScreen() {
           </TouchableOpacity>
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>{Texts.auth.dontHaveAccount} </Text>
+            <Text style={[styles.footerText, { color: theme.text.secondary }]}>{Texts.auth.dontHaveAccount} </Text>
             <TouchableOpacity onPress={() => router.push('/auth/signup')}>
               <Text style={styles.linkText}>{Texts.auth.signUp}</Text>
             </TouchableOpacity>
@@ -129,7 +134,6 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: QuadrangularTheme.background.primary,
   },
   content: {
     flex: 1,
@@ -144,7 +148,6 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: QuadrangularTheme.background.card,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
@@ -159,12 +162,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 32,
     fontWeight: 'bold',
-    color: QuadrangularTheme.text.primary,
     marginTop: 16,
   },
   subtitle: {
     fontSize: 16,
-    color: QuadrangularTheme.text.secondary,
     marginTop: 8,
   },
   form: {
@@ -173,10 +174,8 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: QuadrangularTheme.background.secondary,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: QuadrangularTheme.background.card,
     paddingHorizontal: 16,
   },
   inputIcon: {
@@ -185,7 +184,6 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     height: 56,
-    color: QuadrangularTheme.text.primary,
     fontSize: 16,
   },
   button: {
@@ -210,7 +208,6 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   footerText: {
-    color: QuadrangularTheme.text.secondary,
     fontSize: 14,
   },
   linkText: {

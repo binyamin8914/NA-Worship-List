@@ -1,7 +1,7 @@
 import NetInfo from '@react-native-community/netinfo';
 import * as OfflineSync from './offlineSync';
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://worshiplist.onrender.com/api';
 
 // Debug: Log API URL on module load
 console.log('🌐 API Base URL:', API_BASE_URL);
