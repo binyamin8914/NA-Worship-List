@@ -7,6 +7,7 @@ import {
   onAuthStateChanged
 } from 'firebase/auth';
 import { auth } from '../lib/firebase';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface AuthContextType {
   user: User | null;
@@ -24,7 +25,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // Restore session on app start
+    const restoreSession = async () => {
+      try {
+        const userToken = await AsyncStorage.getItem('userToken');
+        console.log('🔄 Attempting to restore session...', { hasToken: !!userToken });
+      } catch (error) {
+        console.error('Error restoring session:', error);
+      }
+    };
+
+    restoreSession();
+
+    // Listen to auth state changes
     const unsubscribe = onAuthStateChanged(auth, (user) => {
+      console.log('👤 Auth state changed:', user ? `Logged in as ${user.uid}` : 'Logged out');
       setUser(user);
       setLoading(false);
     });

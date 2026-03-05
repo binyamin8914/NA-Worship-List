@@ -1,5 +1,9 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, initializeAuth, Auth } from 'firebase/auth';
+import { 
+  getAuth,
+  Auth,
+  onAuthStateChanged
+} from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -32,22 +36,31 @@ if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
 const app = initializeApp(firebaseConfig);
 console.log('✅ Firebase app initialized');
 
-// Initialize Auth with AsyncStorage persistence for React Native
-let auth: Auth;
-if (Platform.OS === 'web') {
-  auth = getAuth(app);
-  console.log('✅ Firebase Auth initialized for web');
-} else {
-  try {
-    // Try to get existing auth instance first
-    auth = getAuth(app);
-    console.log('✅ Firebase Auth initialized for mobile');
-  } catch (error) {
-    // If it fails, initialize with custom config
-    auth = initializeAuth(app, {});
-    console.log('✅ Firebase Auth initialized for mobile (fallback)');
-  }
+// Initialize Auth
+const auth = getAuth(app);
+
+// Setup AsyncStorage persistence manually for React Native
+if (Platform.OS !== 'web') {
+  // Save token when auth state changes
+  onAuthStateChanged(auth, async (user) => {
+    if (user) {
+      try {
+        const token = await user.getIdToken();
+        await AsyncStorage.setItem('userToken', token);
+        await AsyncStorage.setItem('userId', user.uid);
+        console.log('✅ User credentials saved to AsyncStorage');
+      } catch (error) {
+        console.error('Error saving credentials:', error);
+      }
+    } else {
+      await AsyncStorage.removeItem('userToken');
+      await AsyncStorage.removeItem('userId');
+      console.log('🔓 User credentials cleared from AsyncStorage');
+    }
+  });
 }
+
+console.log('✅ Firebase Auth initialized with AsyncStorage persistence');
 
 const db = getFirestore(app);
 console.log('✅ Firestore initialized');
