@@ -882,12 +882,45 @@ async def health_check():
         # Check Gemini API key
         gemini_ok = os.getenv('EMERGENT_LLM_KEY') is not None
         
+        # Check ffmpeg availability
+        ffmpeg_ok = False
+        ffmpeg_version = None
+        try:
+            import subprocess
+            result = subprocess.run(['ffmpeg', '-version'], 
+                                  capture_output=True, 
+                                  text=True, 
+                                  timeout=5)
+            if result.returncode == 0:
+                ffmpeg_ok = True
+                ffmpeg_version = result.stdout.split('\n')[0] if result.stdout else 'installed'
+        except Exception as e:
+            ffmpeg_version = f"Error: {str(e)}"
+        
+        # Check yt-dlp functionality
+        ytdlp_ok = False
+        ytdlp_error = None
+        try:
+            # Quick test with a known short video
+            test_result = await fetch_youtube_metadata('dQw4w9WgXcQ')
+            ytdlp_ok = test_result.get('title') != 'Unknown'
+            if not ytdlp_ok:
+                ytdlp_error = "yt-dlp returned Unknown (likely ffmpeg missing)"
+        except Exception as e:
+            ytdlp_error = str(e)
+        
+        status = "healthy" if (firebase_ok and firestore_ok and gemini_ok and ffmpeg_ok and ytdlp_ok) else "degraded"
+        
         return {
-            "status": "healthy",
+            "status": status,
             "firebase": firebase_ok,
             "firestore": firestore_ok,
             "gemini": gemini_ok,
-            "message": "All services operational"
+            "ffmpeg": ffmpeg_ok,
+            "ffmpeg_version": ffmpeg_version,
+            "ytdlp": ytdlp_ok,
+            "ytdlp_error": ytdlp_error,
+            "message": "All services operational" if status == "healthy" else "Some services degraded"
         }
     except Exception as e:
         return {
