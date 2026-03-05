@@ -7,10 +7,11 @@ import {
   TouchableOpacity,
   ScrollView,
   Switch,
+  useColorScheme,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme, Texts, BlockColors } from '../constants/theme';
+import { QuadrangularTheme, Texts, BlockColors, getTheme } from '../constants/theme';
 import { CustomAlert, useCustomAlert } from '../components/CustomAlert';
 
 // Componente de Control Segmentado reutilizable
@@ -21,37 +22,43 @@ interface SegmentedControlProps {
   color: string;
 }
 
-const SegmentedControl: React.FC<SegmentedControlProps> = ({ options, value, onChange, color }) => (
-  <View style={segmentStyles.container}>
-    {options.map((option, index) => (
-      <TouchableOpacity
-        key={option}
-        style={[
-          segmentStyles.segment,
-          index === 0 && segmentStyles.segmentFirst,
-          index === options.length - 1 && segmentStyles.segmentLast,
-          value === option && { backgroundColor: color },
-        ]}
-        onPress={() => onChange(option)}
-        activeOpacity={0.7}
-      >
-        <Text
+const SegmentedControl: React.FC<SegmentedControlProps> = ({ options, value, onChange, color }) => {
+  const colorScheme = useColorScheme();
+  const currentTheme = getTheme(colorScheme === 'dark');
+  
+  return (
+    <View style={segmentStyles.container}>
+      {options.map((option, index) => (
+        <TouchableOpacity
+          key={option}
           style={[
-            segmentStyles.segmentText,
-            value === option && segmentStyles.segmentTextActive,
+            segmentStyles.segment,
+            { backgroundColor: currentTheme.background.secondary, borderColor: currentTheme.background.card },
+            index === 0 && segmentStyles.segmentFirst,
+            index === options.length - 1 && segmentStyles.segmentLast,
+            value === option && { backgroundColor: color },
           ]}
+          onPress={() => onChange(option)}
+          activeOpacity={0.7}
         >
-          {option}
-        </Text>
-      </TouchableOpacity>
-    ))}
-  </View>
-);
+          <Text
+            style={[
+              segmentStyles.segmentText,
+              { color: currentTheme.text.secondary },
+              value === option && segmentStyles.segmentTextActive,
+            ]}
+          >
+            {option}
+          </Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+};
 
 const segmentStyles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    backgroundColor: QuadrangularTheme.dark.background.card,
     borderRadius: 8,
     overflow: 'hidden',
   },
@@ -62,7 +69,6 @@ const segmentStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRightWidth: 1,
-    borderRightColor: QuadrangularTheme.dark.background.secondary,
   },
   segmentFirst: {
     borderTopLeftRadius: 8,
@@ -76,7 +82,6 @@ const segmentStyles = StyleSheet.create({
   segmentText: {
     fontSize: 15,
     fontWeight: '600',
-    color: QuadrangularTheme.dark.text.secondary,
   },
   segmentTextActive: {
     color: '#FFFFFF',
@@ -96,6 +101,8 @@ export default function SetupScreen() {
   const [theme, setTheme] = useState('');
   const router = useRouter();
   const { alertState, showAlert, hideAlert } = useCustomAlert();
+  const colorScheme = useColorScheme();
+  const appTheme = getTheme(colorScheme === 'dark');
 
   const handleContinue = () => {
     if (!theme.trim()) {
@@ -113,9 +120,9 @@ export default function SetupScreen() {
       fastSongs,
       slowSongs,
       offering: offering ? 1 : 0,
-      postPreaching: postPreaching,
-      closingSong,
-      others,
+      postPreaching: postPreaching ? 'true' : 'false',
+      closingSong: closingSong ? 'true' : 'false',
+      others: others ? 'true' : 'false',
       othersCount: others ? othersCount : 0,
       othersReason: others ? othersReason : '',
       theme,
@@ -130,31 +137,31 @@ export default function SetupScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
+    <ScrollView style={[styles.container, { backgroundColor: appTheme.background.primary }]} contentContainerStyle={styles.content}>
+      <View style={[styles.header, { backgroundColor: appTheme.background.secondary, borderBottomColor: appTheme.background.card }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={QuadrangularTheme.dark.text.primary} />
+          <Ionicons name="arrow-back" size={24} color={appTheme.text.primary} />
         </TouchableOpacity>
         <View>
-          <Text style={styles.title}>{Texts.setup.title}</Text>
-          <Text style={styles.subtitle}>{Texts.setup.subtitle}</Text>
+          <Text style={[styles.title, { color: appTheme.text.primary }]}>{Texts.setup.title}</Text>
+          <Text style={[styles.subtitle, { color: appTheme.text.secondary }]}>{Texts.setup.subtitle}</Text>
         </View>
       </View>
 
       {/* Tema del Sermón */}
-      <View style={styles.compactSection}>
-        <Text style={[styles.blockTitle, { marginBottom: 10 }]}>{Texts.setup.theme}</Text>
-        <View style={styles.inputContainer}>
+      <View style={[styles.compactSection, { borderBottomColor: appTheme.background.card }]}>
+        <Text style={[styles.blockTitle, { marginBottom: 10, color: appTheme.text.primary }]}>{Texts.setup.theme}</Text>
+        <View style={[styles.inputContainer, { backgroundColor: appTheme.background.secondary, borderColor: appTheme.background.card }]}>
           <Ionicons
             name="bulb-outline"
             size={18}
-            color={QuadrangularTheme.dark.text.secondary}
+            color={appTheme.text.secondary}
             style={styles.inputIcon}
           />
           <TextInput
-            style={styles.input}
+            style={[styles.input, { color: appTheme.text.primary }]}
             placeholder={Texts.setup.themePlaceholder}
-            placeholderTextColor={QuadrangularTheme.dark.text.disabled}
+            placeholderTextColor={appTheme.text.disabled}
             value={theme}
             onChangeText={setTheme}
           />
@@ -162,24 +169,24 @@ export default function SetupScreen() {
       </View>
 
       {/* Bloque: Otros */}
-      <View style={styles.compactSection}>
+      <View style={[styles.compactSection, { borderBottomColor: appTheme.background.card }]}>
         <View style={styles.blockRowSpaceBetween}>
           <View style={styles.blockRow}>
             <View style={[styles.blockIndicator, { backgroundColor: QuadrangularTheme.yellow }]} />
-            <Text style={styles.blockTitle}>Otros (Especial)</Text>
+            <Text style={[styles.blockTitle, { color: appTheme.text.primary }]}>Otros (Especial)</Text>
           </View>
           <Switch
             value={others}
             onValueChange={setOthers}
-            trackColor={{ false: QuadrangularTheme.dark.background.card, true: QuadrangularTheme.yellow }}
-            thumbColor={others ? '#fff' : QuadrangularTheme.dark.text.disabled}
-            ios_backgroundColor={QuadrangularTheme.dark.background.card}
+            trackColor={{ false: appTheme.background.card, true: QuadrangularTheme.yellow }}
+            thumbColor={others ? '#fff' : appTheme.text.disabled}
+            ios_backgroundColor={appTheme.background.card}
           />
         </View>
         {others && (
           <View style={{ marginTop: 10, gap: 10 }}>
             <View>
-              <Text style={[styles.blockTitle, { fontSize: 13, marginBottom: 8 }]}>Cantidad de canciones</Text>
+              <Text style={[styles.blockTitle, { fontSize: 13, marginBottom: 8, color: appTheme.text.primary }]}>Cantidad de canciones</Text>
               <SegmentedControl
                 options={[1, 2, 3, 4, 5]}
                 value={othersCount}
@@ -187,17 +194,17 @@ export default function SetupScreen() {
                 color={QuadrangularTheme.yellow}
               />
             </View>
-            <View style={styles.inputContainer}>
+            <View style={[styles.inputContainer, { backgroundColor: appTheme.background.secondary, borderColor: appTheme.background.card }]}>
               <Ionicons
                 name="pencil-outline"
                 size={18}
-                color={QuadrangularTheme.dark.text.secondary}
+                color={appTheme.text.secondary}
                 style={styles.inputIcon}
               />
               <TextInput
-                style={styles.input}
+                style={[styles.input, { color: appTheme.text.primary }]}
                 placeholder='Motivo: Ej: "Especial", "Presentación de bebés", etc.'
-                placeholderTextColor={QuadrangularTheme.dark.text.disabled}
+                placeholderTextColor={appTheme.text.disabled}
                 value={othersReason}
                 onChangeText={setOthersReason}
               />
@@ -207,10 +214,10 @@ export default function SetupScreen() {
       </View>
 
       {/* Bloque: Canciones Rápidas */}
-      <View style={styles.compactSection}>
+      <View style={[styles.compactSection, { borderBottomColor: appTheme.background.card }]}>
         <View style={styles.blockRow}>
           <View style={[styles.blockIndicator, { backgroundColor: BlockColors.rapidas }]} />
-          <Text style={styles.blockTitle}>{Texts.setup.fastSongs}</Text>
+          <Text style={[styles.blockTitle, { color: appTheme.text.primary }]}>{Texts.setup.fastSongs}</Text>
         </View>
         <SegmentedControl
           options={[1, 2, 3, 4, 5]}
@@ -221,10 +228,10 @@ export default function SetupScreen() {
       </View>
 
       {/* Bloque: Canciones Lentas */}
-      <View style={styles.compactSection}>
+      <View style={[styles.compactSection, { borderBottomColor: appTheme.background.card }]}>
         <View style={styles.blockRow}>
           <View style={[styles.blockIndicator, { backgroundColor: BlockColors.lentas }]} />
-          <Text style={styles.blockTitle}>{Texts.setup.slowSongs}</Text>
+          <Text style={[styles.blockTitle, { color: appTheme.text.primary }]}>{Texts.setup.slowSongs}</Text>
         </View>
         <SegmentedControl
           options={[1, 2, 3, 4, 5]}
@@ -235,52 +242,52 @@ export default function SetupScreen() {
       </View>
 
       {/* Bloque: Ofrenda */}
-      <View style={styles.compactSection}>
+      <View style={[styles.compactSection, { borderBottomColor: appTheme.background.card }]}>
         <View style={styles.blockRowSpaceBetween}>
           <View style={styles.blockRow}>
             <View style={[styles.blockIndicator, { backgroundColor: BlockColors.ofrenda }]} />
-            <Text style={styles.blockTitle}>{Texts.setup.offering}</Text>
+            <Text style={[styles.blockTitle, { color: appTheme.text.primary }]}>{Texts.setup.offering}</Text>
           </View>
           <Switch
             value={offering}
             onValueChange={setOffering}
-            trackColor={{ false: QuadrangularTheme.dark.background.card, true: BlockColors.ofrenda }}
-            thumbColor={offering ? '#fff' : QuadrangularTheme.dark.text.disabled}
-            ios_backgroundColor={QuadrangularTheme.dark.background.card}
+            trackColor={{ false: appTheme.background.card, true: BlockColors.ofrenda }}
+            thumbColor={offering ? '#fff' : appTheme.text.disabled}
+            ios_backgroundColor={appTheme.background.card}
           />
         </View>
       </View>
 
       {/* Bloque: Post Predicación */}
-      <View style={styles.compactSection}>
+      <View style={[styles.compactSection, { borderBottomColor: appTheme.background.card }]}>
         <View style={styles.blockRowSpaceBetween}>
           <View style={styles.blockRow}>
             <View style={[styles.blockIndicator, { backgroundColor: QuadrangularTheme.blue }]} />
-            <Text style={styles.blockTitle}>Post Predicación</Text>
+            <Text style={[styles.blockTitle, { color: appTheme.text.primary }]}>Post Predicación</Text>
           </View>
           <Switch
             value={postPreaching}
             onValueChange={setPostPreaching}
-            trackColor={{ false: QuadrangularTheme.dark.background.card, true: QuadrangularTheme.blue }}
-            thumbColor={postPreaching ? '#fff' : QuadrangularTheme.dark.text.disabled}
-            ios_backgroundColor={QuadrangularTheme.dark.background.card}
+            trackColor={{ false: appTheme.background.card, true: QuadrangularTheme.blue }}
+            thumbColor={postPreaching ? '#fff' : appTheme.text.disabled}
+            ios_backgroundColor={appTheme.background.card}
           />
         </View>
       </View>
 
       {/* Bloque: Canto Final */}
-      <View style={styles.compactSection}>
+      <View style={[styles.compactSection, { borderBottomColor: appTheme.background.card }]}>
         <View style={styles.blockRowSpaceBetween}>
           <View style={styles.blockRow}>
             <View style={[styles.blockIndicator, { backgroundColor: BlockColors.final }]} />
-            <Text style={styles.blockTitle}>{Texts.setup.closingSong}</Text>
+            <Text style={[styles.blockTitle, { color: appTheme.text.primary }]}>{Texts.setup.closingSong}</Text>
           </View>
           <Switch
             value={closingSong}
             onValueChange={setClosingSong}
-            trackColor={{ false: QuadrangularTheme.dark.background.card, true: BlockColors.final }}
-            thumbColor={closingSong ? '#fff' : QuadrangularTheme.dark.text.disabled}
-            ios_backgroundColor={QuadrangularTheme.dark.background.card}
+            trackColor={{ false: appTheme.background.card, true: BlockColors.final }}
+            thumbColor={closingSong ? '#fff' : appTheme.text.disabled}
+            ios_backgroundColor={appTheme.background.card}
           />
         </View>
       </View>

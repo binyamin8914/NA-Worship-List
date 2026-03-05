@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, initializeAuth, getReactNativePersistence } from 'firebase/auth';
+import { getAuth, initializeAuth, Auth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -33,15 +33,20 @@ const app = initializeApp(firebaseConfig);
 console.log('✅ Firebase app initialized');
 
 // Initialize Auth with AsyncStorage persistence for React Native
-let auth;
+let auth: Auth;
 if (Platform.OS === 'web') {
   auth = getAuth(app);
   console.log('✅ Firebase Auth initialized for web');
 } else {
-  auth = initializeAuth(app, {
-    persistence: getReactNativePersistence(AsyncStorage),
-  });
-  console.log('✅ Firebase Auth initialized for mobile with AsyncStorage');
+  try {
+    // Try to get existing auth instance first
+    auth = getAuth(app);
+    console.log('✅ Firebase Auth initialized for mobile');
+  } catch (error) {
+    // If it fails, initialize with custom config
+    auth = initializeAuth(app, {});
+    console.log('✅ Firebase Auth initialized for mobile (fallback)');
+  }
 }
 
 const db = getFirestore(app);

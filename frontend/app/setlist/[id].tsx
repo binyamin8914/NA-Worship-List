@@ -121,6 +121,22 @@ export default function SetlistDetailScreen() {
       final: '#6B46C1',
     };
 
+    // Calcular total de canciones para ajustar tamaños dinámicamente
+    const totalSongs = setlist.blocks_with_songs.reduce((sum, block) => sum + block.songs.length, 0);
+    const blocksWithSongs = setlist.blocks_with_songs.filter(b => b.songs.length > 0).length;
+    
+    // Ajustes dinámicos basados en cantidad de contenido
+    const isCompactMode = totalSongs > 15 || blocksWithSongs > 4;
+    const isUltraCompactMode = totalSongs > 20 || blocksWithSongs > 5;
+    
+    // Tamaños responsivos
+    const blockHeaderPadding = isUltraCompactMode ? '8px 12px' : isCompactMode ? '10px 14px' : '12px 16px';
+    const blockHeaderFontSize = isUltraCompactMode ? '13px' : isCompactMode ? '14px' : '15px';
+    const blockMargin = isUltraCompactMode ? '12px' : isCompactMode ? '16px' : '20px';
+    const cellPadding = isUltraCompactMode ? '6px 8px' : isCompactMode ? '8px 10px' : '10px 12px';
+    const titleFontSize = isUltraCompactMode ? '12px' : isCompactMode ? '13px' : '14px';
+    const artistFontSize = isUltraCompactMode ? '10px' : isCompactMode ? '11px' : '12px';
+
     let songsHTML = '';
     
     setlist.blocks_with_songs.forEach((block) => {
@@ -130,18 +146,18 @@ export default function SetlistDetailScreen() {
       const blockKey = block.blockKey;
       
       songsHTML += `
-        <div style="margin-bottom: 28px; page-break-inside: avoid;">
-          <div style="background-color: ${color}; color: white; padding: 14px 18px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-weight: bold; font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px;">${blockLabels[block.type] || block.type}</span>
-            ${blockKey ? `<span style="background: rgba(255,255,255,0.3); padding: 6px 12px; border-radius: 4px; font-size: 13px; font-weight: 600;">Tono: ${getDisplayKey(blockKey)}</span>` : ''}
+        <div style="margin-bottom: ${blockMargin}; page-break-inside: avoid;">
+          <div style="background-color: ${color}; color: white; padding: ${blockHeaderPadding}; border-radius: 3px; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-weight: bold; font-size: ${blockHeaderFontSize}; text-transform: uppercase; letter-spacing: 0.3px;">${blockLabels[block.type] || block.type}</span>
+            ${blockKey ? `<span style="background: rgba(255,255,255,0.3); padding: 4px 10px; border-radius: 3px; font-size: 11px; font-weight: 600;">Tono: ${getDisplayKey(blockKey)}</span>` : ''}
           </div>
           <table style="width: 100%; border-collapse: collapse; border: 2px solid ${color}; background: white;">
             <thead>
               <tr style="background: #f8f9fa; border-bottom: 2px solid ${color};">
-                <th style="padding: 10px; text-align: left; width: 40px; font-size: 11px; color: #666; font-weight: 600;">#</th>
-                <th style="padding: 10px; text-align: left; font-size: 11px; color: #666; font-weight: 600;">CANCIÓN</th>
-                <th style="padding: 10px; text-align: center; width: 80px; font-size: 11px; color: #666; font-weight: 600;">TONO</th>
-                <th style="padding: 10px; text-align: center; width: 70px; font-size: 11px; color: #666; font-weight: 600;">BPM</th>
+                <th style="padding: ${cellPadding}; text-align: left; width: 30px; font-size: 10px; color: #666; font-weight: 600;">#</th>
+                <th style="padding: ${cellPadding}; text-align: left; font-size: 10px; color: #666; font-weight: 600;">CANCIÓN</th>
+                <th style="padding: ${cellPadding}; text-align: center; width: 60px; font-size: 10px; color: #666; font-weight: 600;">TONO</th>
+                <th style="padding: ${cellPadding}; text-align: center; width: 55px; font-size: 10px; color: #666; font-weight: 600;">BPM</th>
               </tr>
             </thead>
             <tbody>
@@ -156,18 +172,18 @@ export default function SetlistDetailScreen() {
         
         songsHTML += `
           <tr style="border-bottom: 1px solid #e9ecef;">
-            <td style="padding: 12px 10px; text-align: center; font-weight: bold; color: ${color}; font-size: 13px;">${index + 1}</td>
-            <td style="padding: 12px 10px;">
-              <div style="font-weight: 600; font-size: 14px; margin-bottom: 3px; color: #212529;">${song.metadata?.title || 'Sin título'}</div>
-              <div style="color: #6c757d; font-size: 12px;">${song.metadata?.artist || 'Artista desconocido'}</div>
-              ${hasKeyMismatch ? `<div style="color: ${color}; font-size: 11px; font-weight: 600; margin-top: 4px;">* Tono modificado</div>` : ''}
+            <td style="padding: ${cellPadding}; text-align: center; font-weight: bold; color: ${color}; font-size: 12px;">${index + 1}</td>
+            <td style="padding: ${cellPadding};">
+              <div style="font-weight: 600; font-size: ${titleFontSize}; margin-bottom: 2px; color: #212529;">${song.metadata?.title || 'Sin título'}</div>
+              <div style="color: #6c757d; font-size: ${artistFontSize};">${song.metadata?.artist || 'Artista desconocido'}</div>
+              ${hasKeyMismatch ? `<div style="color: ${color}; font-size: 9px; font-weight: 600; margin-top: 2px;">* Tono modificado</div>` : ''}
             </td>
-            <td style="padding: 12px 10px; text-align: center;">
+            <td style="padding: ${cellPadding}; text-align: center;">
               ${effectiveKey ? `
-                <span style="font-weight: 700; font-size: 13px; color: ${hasKeyMismatch ? color : '#212529'};">${getDisplayKey(effectiveKey)}${keyNote}</span>
-              ` : '<span style="color: #adb5bd; font-size: 12px;">-</span>'}
+                <span style="font-weight: 700; font-size: 12px; color: ${hasKeyMismatch ? color : '#212529'};">${getDisplayKey(effectiveKey)}${keyNote}</span>
+              ` : '<span style="color: #adb5bd; font-size: 11px;">-</span>'}
             </td>
-            <td style="padding: 12px 10px; text-align: center; font-size: 13px; color: #495057;">
+            <td style="padding: ${cellPadding}; text-align: center; font-size: 12px; color: #495057;">
               ${song.metadata?.bpm || '<span style="color: #adb5bd;">-</span>'}
             </td>
           </tr>
@@ -187,66 +203,83 @@ export default function SetlistDetailScreen() {
         <head>
           <meta charset="utf-8">
           <style>
-            @page { margin: 20px; }
+            @page { 
+              margin: 10mm;
+              size: letter portrait;
+            }
+            * {
+              box-sizing: border-box;
+            }
             body {
               font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-              padding: 16px;
+              padding: 0;
+              margin: 0;
               color: #333;
               background: #fff;
+              font-size: 11px;
+              line-height: 1.3;
             }
             .header {
               text-align: center;
-              margin-bottom: 32px;
-              padding-bottom: 16px;
+              margin-bottom: ${isUltraCompactMode ? '10px' : isCompactMode ? '14px' : '18px'};
+              padding-bottom: ${isUltraCompactMode ? '6px' : isCompactMode ? '8px' : '10px'};
               border-bottom: 2px solid #6B46C1;
             }
             .title {
-              font-size: 24px;
+              font-size: ${isUltraCompactMode ? '18px' : isCompactMode ? '20px' : '22px'};
               font-weight: bold;
               color: #212529;
-              margin-bottom: 8px;
+              margin-bottom: 4px;
+              line-height: 1.2;
             }
             .theme {
-              font-size: 14px;
+              font-size: ${isUltraCompactMode ? '11px' : isCompactMode ? '12px' : '13px'};
               color: #6c757d;
-              margin-bottom: 6px;
+              margin-bottom: 3px;
             }
             .date {
-              font-size: 11px;
+              font-size: 9px;
               color: #adb5bd;
-              margin-top: 8px;
+              margin-top: 4px;
               text-transform: uppercase;
-              letter-spacing: 0.5px;
+              letter-spacing: 0.3px;
             }
             .instructions {
               background: #f8f9fa;
-              border-left: 4px solid #6B46C1;
-              padding: 14px 16px;
-              margin-bottom: 28px;
-              font-size: 11px;
-              line-height: 1.6;
+              border-left: 3px solid #6B46C1;
+              padding: ${isUltraCompactMode ? '6px 10px' : isCompactMode ? '8px 12px' : '10px 14px'};
+              margin-bottom: ${isUltraCompactMode ? '12px' : isCompactMode ? '16px' : '20px'};
+              font-size: 9px;
+              line-height: 1.4;
             }
             .instructions-title {
               font-weight: 700;
-              margin-bottom: 6px;
+              margin-bottom: 3px;
               color: #212529;
-              font-size: 12px;
+              font-size: 10px;
             }
             .instructions ul {
-              margin: 8px 0 0 0;
-              padding-left: 20px;
+              margin: 4px 0 0 0;
+              padding-left: 16px;
               color: #495057;
             }
             .instructions li {
-              margin-bottom: 4px;
+              margin-bottom: 2px;
             }
             .footer {
               text-align: center;
-              margin-top: 40px;
-              padding-top: 20px;
+              margin-top: ${isUltraCompactMode ? '12px' : isCompactMode ? '16px' : '20px'};
+              padding-top: ${isUltraCompactMode ? '8px' : isCompactMode ? '10px' : '12px'};
               border-top: 1px solid #dee2e6;
-              font-size: 10px;
+              font-size: 8px;
               color: #adb5bd;
+              line-height: 1.4;
+            }
+            .verse {
+              font-size: 9px;
+              color: #495057;
+              margin-bottom: 6px;
+              line-height: 1.4;
             }
           </style>
         </head>
@@ -258,20 +291,18 @@ export default function SetlistDetailScreen() {
           </div>
           
           <div class="instructions">
-            <div class="instructions-title">INDICACIONES PARA MÚSICOS Y CANTANTES:</div>
+            <div class="instructions-title">INDICACIONES:</div>
             <ul>
-              <li>Los tonos indicados son los que deben tocarse/cantarse</li>
-              <li>Canciones marcadas con asterisco (*) tienen tono modificado del bloque</li>
-              <li>BPM: Tempo en pulsos por minuto</li>
-              <li>Seguir el orden establecido en cada bloque</li>
+              <li>Tonos indicados son los que se deben tocar/cantar</li>
+              <li>(*) = Tono modificado del bloque • BPM = Tempo</li>
+              <li>Seguir el orden establecido</li>
             </ul>
           </div>
           
           ${songsHTML}
           
-          <div style="text-align: center; margin-top: 32px; font-size: 11px; color: #495057; line-height: 1.5;">
-            Cantad Alegres a Dios, Habitantes de toda la Tierra - Salmos 100:1<br />
-            Bendiciones
+          <div class="verse">
+            Cantad Alegres a Dios, Habitantes de toda la Tierra - Salmos 100:1
           </div>
           
           <div class="footer">

@@ -965,11 +965,6 @@ export default function LibraryScreen() {
   return (
     <View style={styles.container}>
       <OfflineStatusBanner />
-      
-      {/* Header with Title */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Biblioteca</Text>
-      </View>
 
       {/* Linked Playlist Banner */}
       {hasLinkedPlaylist && !syncUpdates && (
@@ -2083,7 +2078,7 @@ const styles = StyleSheet.create({
   },
   radioWarning: {
     fontSize: 11,
-    color: QuadrangularTheme.gold,
+    color: QuadrangularTheme.yellow,
     marginTop: 4,
     fontWeight: '500',
   },

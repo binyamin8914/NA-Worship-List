@@ -5,15 +5,18 @@ import {
   TouchableOpacity,
   StyleSheet,
   SafeAreaView,
+  useColorScheme,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../contexts/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme, Texts } from '../constants/theme';
+import { QuadrangularTheme, Texts, getTheme } from '../constants/theme';
 
 export default function WelcomeScreen() {
   const { user } = useAuth();
   const router = useRouter();
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
 
   // Get user display name or fallback to email
   const userName = user?.displayName || user?.email?.split('@')[0] || 'Usuario';
@@ -23,20 +26,20 @@ export default function WelcomeScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background.primary }]}>
       <View style={styles.content}>
         {/* Logo/Icon */}
         <View style={styles.logoContainer}>
-          <View style={styles.iconCircle}>
+          <View style={[styles.iconCircle, { backgroundColor: `${QuadrangularTheme.purple}20`, borderColor: QuadrangularTheme.purple }]}>
             <Ionicons name="musical-notes" size={80} color={QuadrangularTheme.purple} />
           </View>
         </View>
 
         {/* Welcome Message */}
         <View style={styles.messageContainer}>
-          <Text style={styles.welcomeText}>¡Bienvenido!</Text>
-          <Text style={styles.userText}>{userName}</Text>
-          <Text style={styles.subtitleText}>Tu sesión está activa</Text>
+          <Text style={[styles.welcomeText, { color: theme.text.primary }]}>¡Bienvenido!</Text>
+          <Text style={[styles.userText, { color: QuadrangularTheme.purple }]}>{userName}</Text>
+          <Text style={[styles.subtitleText, { color: theme.text.secondary }]}>Tu sesión está activa</Text>
         </View>
 
         {/* Enter Button */}
@@ -50,7 +53,7 @@ export default function WelcomeScreen() {
         </TouchableOpacity>
 
         {/* Info Text */}
-        <Text style={styles.infoText}>
+        <Text style={[styles.infoText, { color: theme.text.disabled }]}>
           La aplicación reconoce tus credenciales de acceso
         </Text>
       </View>
@@ -61,7 +64,6 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: QuadrangularTheme.background,
   },
   content: {
     flex: 1,
@@ -76,11 +78,9 @@ const styles = StyleSheet.create({
     width: 160,
     height: 160,
     borderRadius: 80,
-    backgroundColor: `${QuadrangularTheme.purple}20`,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 3,
-    borderColor: QuadrangularTheme.purple,
   },
   messageContainer: {
     alignItems: 'center',
@@ -89,18 +89,15 @@ const styles = StyleSheet.create({
   welcomeText: {
     fontSize: 32,
     fontWeight: 'bold',
-    color: QuadrangularTheme.text.primary,
     marginBottom: 8,
   },
   userText: {
     fontSize: 24,
     fontWeight: '600',
-    color: QuadrangularTheme.purple,
     marginBottom: 12,
   },
   subtitleText: {
     fontSize: 16,
-    color: QuadrangularTheme.text.secondary,
     marginTop: 8,
   },
   enterButton: {
@@ -129,7 +126,6 @@ const styles = StyleSheet.create({
   },
   infoText: {
     fontSize: 14,
-    color: QuadrangularTheme.text.disabled,
     textAlign: 'center',
     maxWidth: 280,
   },

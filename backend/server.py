@@ -21,16 +21,12 @@ from youtube_transcript_api import YouTubeTranscriptApi
 import yt_dlp
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
-from datetime import timedelta
-import secrets
 
 # Google OAuth and YouTube API
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from google.auth.transport.requests import Request
-
-# Import services removed - focusing on local repertoire only
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -1712,14 +1708,14 @@ async def suggest_similar_songs(
         raise HTTPException(status_code=500, detail=str(e))
 
 # ============================================================================
-# SPOTIFY INTEGRATION ENDPOINTS
-# ============================================================================
-
-# ============================================================================
-# YOUTUBE SEARCH (Direct, no OAuth)
+# YOUTUBE SEARCH
 # ============================================================================
 @api_router.get("/youtube/search")
-async def search_youtube(query: str, max_results: int = 20):
+async def search_youtube(
+    query: str, 
+    max_results: int = 20,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
     """Search for music on YouTube"""
     try:
         ydl_opts = {'quiet': True, 'no_warnings': True, 'extract_flat': True}
@@ -2374,7 +2370,10 @@ class YouTubeAISuggestionRequest(BaseModel):
     existing_titles: List[str] = []  # Titles of songs already selected
 
 @api_router.post("/suggestions/youtube-ai")
-async def get_youtube_ai_suggestions(request: YouTubeAISuggestionRequest):
+async def get_youtube_ai_suggestions(
+    request: YouTubeAISuggestionRequest,
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
     """Get AI-powered YouTube song suggestions based on theme"""
     try:
         # Build search query based on theme and block type

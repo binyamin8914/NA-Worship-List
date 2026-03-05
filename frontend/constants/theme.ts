@@ -2,9 +2,9 @@
 export const QuadrangularTheme = {
   // Colores principales (siempre iguales)
   purple: '#6B46C1', // Morado - Jesucristo como Rey
-  yellow: '#F6AD55', // Amarillo - Jesucristo como Sanador
+  yellow: '#F6AD55', // Amarillo - Jesucristo como Bautizador
   red: '#E53E3E', // Rojo - Jesucristo como Salvador
-  blue: '#3182CE', // Azul - Jesucristo como Bautizador
+  blue: '#3182CE', // Azul - Jesucristo como Sanador
   
   // Colores de fondo - DARK MODE (por defecto)
   background: {
@@ -62,10 +62,10 @@ export const getTheme = (isDark: boolean) => ({
 
 // Mapeo de bloques a colores
 export const BlockColors = {
-  rapidas: QuadrangularTheme.red, // Canciones rápidas - Rojo (energía)
-  lentas: QuadrangularTheme.blue, // Canciones lentas - Azul (intimidad)
-  ofrenda: QuadrangularTheme.yellow, // Ofrenda - Amarillo (provisión)
-  final: QuadrangularTheme.purple, // Final - Morado (realeza)
+  rapidas: QuadrangularTheme.red, // Canciones rápidas - Rojo (Jesucristo Salvador)
+  lentas: QuadrangularTheme.blue, // Canciones lentas - Azul (Jesucristo Sanador)
+  ofrenda: QuadrangularTheme.yellow, // Ofrenda - Amarillo (Jesucristo Bautizador)
+  final: QuadrangularTheme.purple, // Final - Morado (Jesucristo Rey)
 };
 
 export const Texts = {

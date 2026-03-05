@@ -55,9 +55,9 @@ export class ApiClient {
   }
 
   private async request(endpoint: string, options: RequestInit = {}) {
-    const headers: HeadersInit = {
+    const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      ...options.headers,
+      ...(options.headers as Record<string, string>),
     };
 
     if (this.token) {
@@ -174,39 +174,25 @@ export class ApiClient {
           method: 'PUT',
           body: JSON.stringify(updates),
         });
-        
-    if (this.isOnline) {
-      try {
-        const response = await this.request(`/songs/${songId}`, {
-          method: 'DELETE',
-        });
-        
-        // Update cache
-        await OfflineSync.deleteCachedSong(songId);
-        
-        return response;
-      } catch (error) {
-        console.error('Error deleting song online');
-        throw error;
-      }
-    } else {
-      // Offline: update cache and queue sync
-      await OfflineSync.deleteCachedSong(songId);
-      await OfflineSync.addPendingOperation({
-        type: 'delete_song',
-        data: { songId },
-      });
-      
-      return { success: true, offline: true };
-    } 
+
+        // Update cache after successful online update
+        await OfflineSync.updateCachedSong(songId, { metadata: updates } as Partial<Song>);
+        await OfflineSync.updateLastSyncTime();
+
         return response;
       } catch (error) {
         console.error('Error updating song online, saving offline');
-        throw error;
+        // Fallback to offline behavior
+        await OfflineSync.updateCachedSong(songId, { metadata: updates } as Partial<Song>);
+        await OfflineSync.addPendingOperation({
+          type: 'update_song',
+          data: { songId, updates },
+        });
+        return { success: true, offline: true };
       }
     } else {
       // Offline: update cache and queue sync
-      await OfflineSync.updateCachedSong(songId, updates);
+      await OfflineSync.updateCachedSong(songId, { metadata: updates } as Partial<Song>);
       await OfflineSync.addPendingOperation({
         type: 'update_song',
         data: { songId, updates },

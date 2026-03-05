@@ -164,7 +164,7 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.featureCard}>
-          <View style={[styles.featureIcon, { backgroundColor: QuadrangularTheme.green }]}>
+          <View style={[styles.featureIcon, { backgroundColor: QuadrangularTheme.red }]}>
             <Ionicons name="cloud-upload" size={24} color="#fff" />
           </View>
           <View style={styles.featureInfo}>
@@ -206,7 +206,7 @@ export default function ProfileScreen() {
         <View style={styles.symbolCard}>
           <View style={[styles.symbolIcon, { backgroundColor: BlockColors.ofrenda }]} />
           <View style={styles.symbolInfo}>
-            <Text style={styles.symbolTitle}>Amarillo - Jesucristo Sanador</Text>
+            <Text style={styles.symbolTitle}>Amarillo - Jesucristo Bautizador</Text>
             <Text style={styles.symbolText}>Momento de Ofrenda y Gratitud</Text>
           </View>
         </View>
@@ -214,7 +214,7 @@ export default function ProfileScreen() {
         <View style={styles.symbolCard}>
           <View style={[styles.symbolIcon, { backgroundColor: BlockColors.lentas }]} />
           <View style={styles.symbolInfo}>
-            <Text style={styles.symbolTitle}>Azul - Jesucristo Bautizador</Text>
+            <Text style={styles.symbolTitle}>Azul - Jesucristo Sanador</Text>
             <Text style={styles.symbolText}>Canciones Lentas de Adoración Íntima</Text>
           </View>
         </View>

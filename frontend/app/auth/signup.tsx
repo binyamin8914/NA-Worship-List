@@ -8,11 +8,13 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  useColorScheme,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
 import { CustomAlert, useCustomAlert } from '../../components/CustomAlert';
+import { QuadrangularTheme, getTheme } from '../../constants/theme';
 
 export default function SignupScreen() {
   const [email, setEmail] = useState('');
@@ -22,6 +24,8 @@ export default function SignupScreen() {
   const { signUp } = useAuth();
   const router = useRouter();
   const { alertState, showAlert, hideAlert } = useCustomAlert();
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
 
   const handleSignup = async () => {
     console.log('📝 Sign up button pressed');
@@ -68,22 +72,22 @@ export default function SignupScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: theme.background.primary }]}
     >
       <View style={styles.content}>
         <View style={styles.header}>
-          <Ionicons name="musical-notes" size={64} color="#6366f1" />
-          <Text style={styles.title}>Create Account</Text>
-          <Text style={styles.subtitle}>Join Worship Architect</Text>
+          <Ionicons name="musical-notes" size={64} color={QuadrangularTheme.purple} />
+          <Text style={[styles.title, { color: theme.text.primary }]}>Create Account</Text>
+          <Text style={[styles.subtitle, { color: theme.text.secondary }]}>Join Worship Architect</Text>
         </View>
 
         <View style={styles.form}>
-          <View style={styles.inputContainer}>
-            <Ionicons name="mail-outline" size={20} color="#888" style={styles.inputIcon} />
+          <View style={[styles.inputContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
+            <Ionicons name="mail-outline" size={20} color={theme.text.secondary} style={styles.inputIcon} />
             <TextInput
-              style={styles.input}
+              style={[styles.input, { color: theme.text.primary }]}
               placeholder="Email"
-              placeholderTextColor="#666"
+              placeholderTextColor={theme.text.disabled}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -91,12 +95,12 @@ export default function SignupScreen() {
             />
           </View>
 
-          <View style={styles.inputContainer}>
-            <Ionicons name="lock-closed-outline" size={20} color="#888" style={styles.inputIcon} />
+          <View style={[styles.inputContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
+            <Ionicons name="lock-closed-outline" size={20} color={theme.text.secondary} style={styles.inputIcon} />
             <TextInput
-              style={styles.input}
+              style={[styles.input, { color: theme.text.primary }]}
               placeholder="Password (min 6 characters)"
-              placeholderTextColor="#666"
+              placeholderTextColor={theme.text.disabled}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -104,12 +108,12 @@ export default function SignupScreen() {
             />
           </View>
 
-          <View style={styles.inputContainer}>
-            <Ionicons name="lock-closed-outline" size={20} color="#888" style={styles.inputIcon} />
+          <View style={[styles.inputContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
+            <Ionicons name="lock-closed-outline" size={20} color={theme.text.secondary} style={styles.inputIcon} />
             <TextInput
-              style={styles.input}
+              style={[styles.input, { color: theme.text.primary }]}
               placeholder="Confirm Password"
-              placeholderTextColor="#666"
+              placeholderTextColor={theme.text.disabled}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               secureTextEntry
@@ -130,7 +134,7 @@ export default function SignupScreen() {
           </TouchableOpacity>
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>Already have an account? </Text>
+            <Text style={[styles.footerText, { color: theme.text.secondary }]}>Already have an account? </Text>
             <TouchableOpacity onPress={() => router.back()}>
               <Text style={styles.linkText}>Sign In</Text>
             </TouchableOpacity>
@@ -153,7 +157,6 @@ export default function SignupScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0c0c0c',
   },
   content: {
     flex: 1,
@@ -167,12 +170,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 32,
     fontWeight: 'bold',
-    color: '#fff',
     marginTop: 16,
   },
   subtitle: {
     fontSize: 16,
-    color: '#888',
     marginTop: 8,
   },
   form: {
@@ -181,10 +182,8 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1a1a1a',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#2a2a2a',
     paddingHorizontal: 16,
   },
   inputIcon: {
@@ -193,11 +192,10 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     height: 56,
-    color: '#fff',
     fontSize: 16,
   },
   button: {
-    backgroundColor: '#6366f1',
+    backgroundColor: QuadrangularTheme.purple,
     height: 56,
     borderRadius: 12,
     justifyContent: 'center',
@@ -218,12 +216,11 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   footerText: {
-    color: '#888',
     fontSize: 14,
   },
   linkText: {
-    color: '#6366f1',
     fontSize: 14,
+    color: QuadrangularTheme.purple,
     fontWeight: '600',
   },
 });

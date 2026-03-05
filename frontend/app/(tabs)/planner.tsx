@@ -209,10 +209,6 @@ export default function PlannerScreen() {
   return (
     <View style={styles.container}>
       <OfflineStatusBanner />
-      
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Planificador</Text>
-      </View>
 
       <TouchableOpacity
         style={styles.createButton}
