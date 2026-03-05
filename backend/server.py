@@ -295,24 +295,69 @@ def extract_video_id(url: str) -> str:
     raise ValueError("Invalid YouTube URL")
 
 async def fetch_youtube_metadata(video_id: str) -> Dict[str, Any]:
-    """Fetch YouTube video metadata using yt-dlp"""
-    try:
-        ydl_opts = {
-            'quiet': True,
-            'no_warnings': True,
-            'extract_flat': False,
-        }
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
-            return {
-                'title': info.get('title', ''),
-                'artist': info.get('uploader', ''),
-                'description': info.get('description', ''),
-                'duration': info.get('duration', 0)
+    """Fetch YouTube video metadata using YouTube Data API v3 (works from cloud IPs)"""
+    api_key = os.getenv('YOUTUBE_API_KEY')
+    if api_key:
+        try:
+            import httpx
+            url = "https://www.googleapis.com/youtube/v3/videos"
+            params = {
+                'part': 'snippet,contentDetails',
+                'id': video_id,
+                'key': api_key,
             }
-    except Exception as e:
-        logger.error(f"Failed to fetch YouTube metadata: {e}")
-        return {'title': 'Unknown', 'artist': 'Unknown', 'description': '', 'duration': 0}
+            async with httpx.AsyncClient(timeout=15) as client:
+                resp = await client.get(url, params=params)
+                resp.raise_for_status()
+                data = resp.json()
+
+            items = data.get('items', [])
+            if not items:
+                logger.warning(f"YouTube API returned no items for {video_id}")
+                return {'title': 'Unknown', 'artist': 'Unknown', 'description': '', 'duration': 0}
+
+            snippet = items[0].get('snippet', {})
+            content = items[0].get('contentDetails', {})
+
+            # Parse ISO 8601 duration (PT4M13S → seconds)
+            import re as _re
+            duration_str = content.get('duration', 'PT0S')
+            m = _re.match(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?', duration_str)
+            duration_secs = 0
+            if m:
+                duration_secs = (int(m.group(1) or 0) * 3600 +
+                                 int(m.group(2) or 0) * 60 +
+                                 int(m.group(3) or 0))
+
+            return {
+                'title': snippet.get('title', 'Unknown'),
+                'artist': snippet.get('channelTitle', 'Unknown'),
+                'description': snippet.get('description', ''),
+                'duration': duration_secs,
+            }
+        except Exception as e:
+            logger.error(f"Failed to fetch YouTube metadata via Data API: {e}")
+            return {'title': 'Unknown', 'artist': 'Unknown', 'description': '', 'duration': 0}
+    else:
+        # Fallback: yt-dlp (may be blocked on cloud IPs)
+        logger.warning("YOUTUBE_API_KEY not set — falling back to yt-dlp (may fail on cloud)")
+        try:
+            ydl_opts = {
+                'quiet': True,
+                'no_warnings': True,
+                'extract_flat': False,
+            }
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
+                return {
+                    'title': info.get('title', ''),
+                    'artist': info.get('uploader', ''),
+                    'description': info.get('description', ''),
+                    'duration': info.get('duration', 0)
+                }
+        except Exception as e:
+            logger.error(f"Failed to fetch YouTube metadata: {e}")
+            return {'title': 'Unknown', 'artist': 'Unknown', 'description': '', 'duration': 0}
 
 async def fetch_youtube_captions(video_id: str) -> str:
     """Fetch YouTube video captions/subtitles"""
