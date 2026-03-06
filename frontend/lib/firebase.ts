@@ -1,20 +1,21 @@
 import { initializeApp } from 'firebase/app';
 import { 
-  getAuth,
-  Auth,
-  onAuthStateChanged
+  initializeAuth,
+  getReactNativePersistence,
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
+// Try multiple sources for Firebase config (process.env or Constants.expoConfig.extra)
 const firebaseConfig = {
-  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || Constants.expoConfig?.extra?.firebaseApiKey,
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || Constants.expoConfig?.extra?.firebaseAuthDomain,
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || Constants.expoConfig?.extra?.firebaseProjectId,
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || Constants.expoConfig?.extra?.firebaseStorageBucket,
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID || Constants.expoConfig?.extra?.firebaseAppId,
 };
 
 // Debug: Log Firebase config (without sensitive data)
@@ -24,6 +25,7 @@ console.log('🔥 Firebase Config:', {
   hasApiKey: !!firebaseConfig.apiKey,
   hasAppId: !!firebaseConfig.appId,
   platform: Platform.OS,
+  source: process.env.EXPO_PUBLIC_FIREBASE_API_KEY ? 'process.env' : 'Constants.expoConfig.extra'
 });
 
 // Validate configuration
@@ -36,29 +38,12 @@ if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
 const app = initializeApp(firebaseConfig);
 console.log('✅ Firebase app initialized');
 
-// Initialize Auth
-const auth = getAuth(app);
-
-// Setup AsyncStorage persistence manually for React Native
-if (Platform.OS !== 'web') {
-  // Save token when auth state changes
-  onAuthStateChanged(auth, async (user) => {
-    if (user) {
-      try {
-        const token = await user.getIdToken();
-        await AsyncStorage.setItem('userToken', token);
-        await AsyncStorage.setItem('userId', user.uid);
-        console.log('✅ User credentials saved to AsyncStorage');
-      } catch (error) {
-        console.error('Error saving credentials:', error);
-      }
-    } else {
-      await AsyncStorage.removeItem('userToken');
-      await AsyncStorage.removeItem('userId');
-      console.log('🔓 User credentials cleared from AsyncStorage');
-    }
-  });
-}
+// Initialize Auth with proper AsyncStorage persistence (survives app restarts)
+const auth = Platform.OS === 'web'
+  ? (() => { const { getAuth } = require('firebase/auth'); return getAuth(app); })()
+  : initializeAuth(app, {
+      persistence: getReactNativePersistence(AsyncStorage),
+    });
 
 console.log('✅ Firebase Auth initialized with AsyncStorage persistence');
 

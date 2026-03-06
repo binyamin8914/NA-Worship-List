@@ -54,6 +54,23 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # ============================================================================
+# BATCH PROCESSING CONFIGURATION
+# ============================================================================
+
+# Parallel processing settings (optimized for Gemini Free tier: 15 RPM)
+BATCH_SIZE = 3  # Process 3 songs simultaneously per batch
+DELAY_BETWEEN_BATCHES = 5  # 5 seconds between batches (~9 RPM = 60% of limit)
+# This gives us: 55 songs in ~6 minutes vs ~20 minutes sequential
+
+# ============================================================================
+# IMPORT PROGRESS TRACKING
+# ============================================================================
+
+# In-memory cache for tracking import progress
+# Structure: { user_id: { 'current': int, 'total': int, 'current_song': str, 'processed_songs': list } }
+import_progress_cache = {}
+
+# ============================================================================
 # YOUTUBE OAUTH CONFIGURATION
 # ============================================================================
 
@@ -472,7 +489,7 @@ Responde ÚNICAMENTE con JSON válido, sin texto adicional."""
             json_match = re.search(r'\{[\s\S]*\}', response)
             if not json_match:
                 logger.error(f"❌ No JSON found in AI response!")
-                logger.error(f"Full response: {response}")
+                logger.error(f"Full response: {response[:500]}")
                 if attempt < max_retries - 1:
                     continue  # Retry
                 # Last attempt, return defaults
@@ -483,7 +500,8 @@ Responde ÚNICAMENTE con JSON válido, sin texto adicional."""
                     'mood': 'Slow/Intimate',
                     'theme': 'Adoración y alabanza',
                     'theme_keywords': ['adoración', 'alabanza', 'Dios'],
-                    'tags': ['Adoración', 'Alabanza', 'Fe']
+                    'tags': ['Adoración', 'Alabanza', 'Fe'],
+                    'ai_analysis_failed': True
                 }
             
             try:
@@ -519,6 +537,7 @@ Responde ÚNICAMENTE con JSON válido, sin texto adicional."""
                             break
                 
                 analysis['tags'] = valid_tags[:6]  # Max 6 tags
+                analysis['ai_analysis_failed'] = False  # Flag: análisis exitoso
                 
                 return analysis
             
@@ -535,23 +554,21 @@ Responde ÚNICAMENTE con JSON válido, sin texto adicional."""
                     'mood': 'Slow/Intimate',
                     'theme': 'Adoración y alabanza',
                     'theme_keywords': ['adoración', 'alabanza', 'Dios'],
-                    'tags': ['Adoración', 'Alabanza', 'Fe']
+                    'tags': ['Adoración', 'Alabanza', 'Fe'],
+                    'ai_analysis_failed': True
                 }
         
         except Exception as e:
             error_message = str(e).lower()
             
             # Check if it's a rate limit error
-            if '429' in error_message or 'too many requests' in error_message or 'rate limit' in error_message:
+            if '429' in error_message or 'too many requests' in error_message or 'rate limit' in error_message or 'quota' in error_message:
                 if attempt < max_retries - 1:
                     continue  # Retry with backoff
                 else:
                     logger.error(f"❌ Rate limit exceeded after {max_retries} attempts")
             else:
-                logger.error(f"❌ AI analysis failed with exception: {e}")
-                logger.error(f"Exception details: {type(e).__name__}: {str(e)}")
-                import traceback
-                logger.error(f"Traceback: {traceback.format_exc()}")
+                logger.error(f"❌ AI analysis failed: {e}")
             
             # Return defaults only on last attempt
             if attempt == max_retries - 1:
@@ -562,7 +579,8 @@ Responde ÚNICAMENTE con JSON válido, sin texto adicional."""
                     'mood': 'Slow/Intimate',
                     'theme': 'Adoración',
                     'theme_keywords': ['adoración'],
-                    'tags': ['Adoración', 'Alabanza', 'Fe']
+                    'tags': ['Adoración', 'Alabanza', 'Fe'],
+                    'ai_analysis_failed': True
                 }
     
     # If we get here, all retries failed
@@ -573,7 +591,8 @@ Responde ÚNICAMENTE con JSON válido, sin texto adicional."""
         'mood': 'Slow/Intimate',
         'theme': 'Adoración',
         'theme_keywords': ['adoración'],
-        'tags': ['Adoración', 'Alabanza', 'Fe']
+        'tags': ['Adoración', 'Alabanza', 'Fe'],
+        'ai_analysis_failed': True
     }
 
 async def generate_embedding(text: str) -> List[float]:
@@ -810,6 +829,193 @@ async def get_analysis_from_songs_cache(video_id: str, youtube_url: str) -> Opti
     except Exception as e:
         logger.error(f"Error checking songs cache: {e}")
         return None
+
+async def process_single_song(
+    url: str,
+    user_id: str,
+    existing_urls: set
+) -> Dict[str, Any]:
+    """
+    Process a single song: extract video ID, analyze, and save to Firestore.
+    Returns dict with success status and song data or error.
+    """
+    try:
+        # Skip if already imported
+        if url in existing_urls:
+            return {
+                'success': False,
+                'url': url,
+                'error': 'Ya importada'
+            }
+        
+        # Extract video ID
+        video_id = extract_video_id(url)
+        
+        # Use shared analysis cache (will fetch and analyze if not cached)
+        result = await get_or_create_analysis(url, video_id)
+        
+        # Create song object with AI-generated description
+        song_metadata = SongMetadata(
+            title=result['metadata']['title'],
+            artist=result['metadata']['artist'],
+            youtube_url=url,
+            bpm=result['analysis'].get('bpm'),
+            key=result['analysis'].get('key'),
+            mood=result['analysis'].get('mood'),
+            theme=result['analysis'].get('theme'),
+            lyrics=result['lyrics'],
+            description=result['analysis'].get('song_description', 'Canción de adoración'),
+            embedding=result['embedding'],
+            suggested_tags=result['analysis'].get('tags', ['Adoración']),
+            tags=None
+        )
+        
+        song = Song(
+            user_id=user_id,
+            metadata=song_metadata,
+            created_at=datetime.now(),
+            updated_at=datetime.now()
+        )
+        
+        # Save to Firestore
+        song_ref = db.collection('songs').document()
+        song_dict = song.model_dump()
+        song_dict['id'] = song_ref.id
+        song_ref.set(song_dict)
+        
+        return {
+            'success': True,
+            'id': song_ref.id,
+            'title': result['metadata']['title'],
+            'url': url,
+            'from_cache': result['from_cache'],
+            'ai_failed': result['analysis'].get('ai_analysis_failed', False)  # Track AI failures
+        }
+        
+    except Exception as e:
+        logger.error(f"Failed to process {url}: {e}")
+        return {
+            'success': False,
+            'url': url,
+            'error': str(e)
+        }
+
+async def process_songs_in_batches(
+    urls: List[str],
+    user_id: str,
+    existing_urls: set,
+    update_progress: bool = True
+) -> Dict[str, Any]:
+    """
+    Process multiple songs in parallel batches.
+    
+    Args:
+        urls: List of YouTube URLs to process
+        user_id: User ID for Firestore
+        existing_urls: Set of already imported URLs
+        update_progress: Whether to update progress cache for real-time tracking
+    
+    Returns:
+        Dict with imported_songs, failed_songs, cache_hits, new_analyses
+    """
+    imported_songs = []
+    failed_songs = []
+    cache_hits = 0
+    new_analyses = 0
+    ai_failures = 0  # Track songs where AI analysis failed
+    
+    # Initialize progress tracking
+    if update_progress:
+        import_progress_cache[user_id] = {
+            'current': 0,
+            'total': len(urls),
+            'current_song': 'Iniciando...',
+            'processed_songs': [],
+            'status': 'processing'
+        }
+    
+    # Process in batches
+    for i in range(0, len(urls), BATCH_SIZE):
+        batch = urls[i:i + BATCH_SIZE]
+        batch_num = (i // BATCH_SIZE) + 1
+        total_batches = (len(urls) + BATCH_SIZE - 1) // BATCH_SIZE
+        
+        logger.info(f"🔄 Processing batch {batch_num}/{total_batches} ({len(batch)} songs)...")
+        
+        # Update progress: currently processing this batch
+        if update_progress and user_id in import_progress_cache:
+            import_progress_cache[user_id]['current_song'] = f'Procesando lote {batch_num}/{total_batches}...'
+        
+        # Process batch in parallel
+        tasks = [process_single_song(url, user_id, existing_urls) for url in batch]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        
+        # Collect results
+        for result in results:
+            if isinstance(result, Exception):
+                logger.error(f"Batch processing exception: {result}")
+                failed_songs.append({
+                    'url': 'unknown',
+                    'error': str(result)
+                })
+                continue
+            
+            if result['success']:
+                imported_songs.append({
+                    'id': result['id'],
+                    'title': result['title'],
+                    'url': result['url']
+                })
+                # Track cache stats
+                if result.get('from_cache', False):
+                    cache_hits += 1
+                else:
+                    new_analyses += 1
+                
+                # Track AI failures
+                if result.get('ai_failed', False):
+                    ai_failures += 1
+                
+                # Add to existing URLs to avoid duplicates in same batch
+                existing_urls.add(result['url'])
+                
+                # Update progress
+                if update_progress and user_id in import_progress_cache:
+                    import_progress_cache[user_id]['current'] += 1
+                    import_progress_cache[user_id]['processed_songs'].append(result['title'])
+                    import_progress_cache[user_id]['current_song'] = result['title']
+            else:
+                failed_songs.append({
+                    'url': result['url'],
+                    'error': result['error']
+                })
+                # Still count as processed for progress tracking
+                if update_progress and user_id in import_progress_cache:
+                    import_progress_cache[user_id]['current'] += 1
+        
+        # Delay between batches (except for the last batch)
+        if i + BATCH_SIZE < len(urls):
+            logger.info(f"⏸️  Waiting {DELAY_BETWEEN_BATCHES}s before next batch...")
+            if update_progress and user_id in import_progress_cache:
+                import_progress_cache[user_id]['current_song'] = f'Esperando {DELAY_BETWEEN_BATCHES}s...'
+            await asyncio.sleep(DELAY_BETWEEN_BATCHES)
+    
+    # Mark as completed
+    if update_progress and user_id in import_progress_cache:
+        import_progress_cache[user_id]['status'] = 'completed'
+        import_progress_cache[user_id]['current_song'] = '¡Completado!'
+    
+    # Log summary with AI failure warnings
+    if ai_failures > 0:
+        logger.warning(f"⚠️ {ai_failures} songs imported with default analysis (AI failed)")
+    
+    return {
+        'imported_songs': imported_songs,
+        'failed_songs': failed_songs,
+        'cache_hits': cache_hits,
+        'new_analyses': new_analyses,
+        'ai_failures': ai_failures  # Include in response
+    }
 
 async def get_or_create_analysis(youtube_url: str, video_id: str) -> Dict[str, Any]:
     """
@@ -1183,7 +1389,7 @@ async def import_songs_batch(
     user: Dict[str, Any] = Depends(verify_firebase_token)
 ):
     """
-    Import multiple songs from YouTube URLs in batch
+    Import multiple songs from YouTube URLs in batch with parallel processing.
     
     Args:
         urls: List of YouTube URLs to import
@@ -1191,13 +1397,12 @@ async def import_songs_batch(
     
     Returns:
         Results with imported songs and any failures
+    
+    Note:
+        Songs are processed in parallel batches of {BATCH_SIZE} with {DELAY_BETWEEN_BATCHES}s
+        delay between batches to respect API rate limits.
     """
     try:
-        imported_songs = []
-        failed_songs = []
-        cache_hits = 0
-        new_analyses = 0
-        
         # Pre-fetch existing URLs to avoid duplicates
         existing_urls_query = db.collection('songs').where('user_id', '==', user['uid']).stream()
         existing_urls = set()
@@ -1206,77 +1411,23 @@ async def import_songs_batch(
             if 'metadata' in doc_dict and 'youtube_url' in doc_dict['metadata']:
                 existing_urls.add(doc_dict['metadata']['youtube_url'])
         
-        for url in urls:
-            try:
-                # Delay to avoid rate limiting
-                await asyncio.sleep(1)
-                
-                # Skip if already imported
-                if url in existing_urls:
-                    failed_songs.append({
-                        'url': url,
-                        'error': 'Ya importada'
-                    })
-                    continue
-                
-                # Extract video ID
-                video_id = extract_video_id(url)
-                
-                # Use shared analysis cache (will fetch and analyze if not cached)
-                result = await get_or_create_analysis(url, video_id)
-                
-                # Track cache stats
-                if result['from_cache']:
-                    cache_hits += 1
-                else:
-                    new_analyses += 1
-                
-                # Create song object with AI-generated description
-                song_metadata = SongMetadata(
-                    title=result['metadata']['title'],
-                    artist=result['metadata']['artist'],
-                    youtube_url=url,
-                    bpm=result['analysis'].get('bpm'),
-                    key=result['analysis'].get('key'),
-                    mood=result['analysis'].get('mood'),
-                    theme=result['analysis'].get('theme'),
-                    lyrics=result['lyrics'],
-                    description=result['analysis'].get('song_description', 'Canción de adoración'),
-                    embedding=result['embedding'],
-                    suggested_tags=result['analysis'].get('tags', ['Adoración']),
-                    tags=None
-                )
-                
-                song = Song(
-                    user_id=user['uid'],
-                    metadata=song_metadata,
-                    created_at=datetime.now(),
-                    updated_at=datetime.now()
-                )
-                
-                # Save to Firestore
-                song_ref = db.collection('songs').document()
-                song_dict = song.model_dump()
-                song_dict['id'] = song_ref.id
-                song_ref.set(song_dict)
-                
-                imported_songs.append({
-                    'id': song_ref.id,
-                    'title': result['metadata']['title'],
-                    'url': url
-                })
-                
-                # Add to existing URLs set
-                existing_urls.add(url)
-                
-            except Exception as e:
-                logger.error(f"Failed to import {url}: {e}")
-                failed_songs.append({
-                    'url': url,
-                    'error': str(e)
-                })
+        logger.info(f"🚀 Starting batch import of {len(urls)} songs (batches of {BATCH_SIZE})...")
+        
+        # Process songs in parallel batches
+        results = await process_songs_in_batches(urls, user['uid'], existing_urls)
+        
+        imported_songs = results['imported_songs']
+        failed_songs = results['failed_songs']
+        cache_hits = results['cache_hits']
+        new_analyses = results['new_analyses']
+        ai_failures = results.get('ai_failures', 0)
         
         logger.info(f"📊 Batch import stats: {cache_hits} from cache, {new_analyses} new analyses ({new_analyses} prompts used)")
+        
+        # Build message with AI failure warning if needed
+        message = f"Se importaron {len(imported_songs)} canciones exitosamente. {cache_hits} reutilizadas del cache, {new_analyses} analizadas nuevas."
+        if ai_failures > 0:
+            message += f" ⚠️ {ai_failures} canciones importadas con análisis por defecto (revisar logs)."
         
         return {
             "success": True,
@@ -1284,9 +1435,10 @@ async def import_songs_batch(
             "failed": len(failed_songs),
             "cache_hits": cache_hits,
             "new_analyses": new_analyses,
+            "ai_failures": ai_failures,  # New field
             "songs": imported_songs,
             "failures": failed_songs,
-            "message": f"Se importaron {len(imported_songs)} canciones exitosamente. {cache_hits} reutilizadas del cache, {new_analyses} analizadas nuevas."
+            "message": message
         }
         
     except Exception as e:
@@ -1414,73 +1566,42 @@ async def import_playlist_from_youtube(
             if 'metadata' in doc_dict and 'youtube_url' in doc_dict['metadata']:
                 existing_urls.add(doc_dict['metadata']['youtube_url'])
         
-        cache_hits = 0
-        new_analyses = 0
+        # Extract just the URLs from playlist videos
+        video_urls = [video['url'] for video in playlist_videos]
         
-        # Import songs from playlist
-        for video in playlist_videos:
-            try:
-                video_id = video['id']
-                video_url = video['url']
-                
-                # Check if song already exists
-                if video_url in existing_urls:
-                    continue  # Skip if already imported
-                
-                # Use shared analysis cache (will fetch and analyze if not cached)
-                result = await get_or_create_analysis(video_url, video_id)
-                
-                # Track cache stats
-                if result['from_cache']:
-                    cache_hits += 1
-                else:
-                    new_analyses += 1
-                
-                # Create song object with AI-generated description
-                song_metadata = SongMetadata(
-                    title=result['metadata']['title'],
-                    artist=result['metadata']['artist'],
-                    youtube_url=video_url,
-                    bpm=result['analysis'].get('bpm'),
-                    key=result['analysis'].get('key'),
-                    mood=result['analysis'].get('mood'),
-                    theme=result['analysis'].get('theme'),
-                    lyrics=result['lyrics'],
-                    description=result['analysis'].get('song_description', 'Canción de adoración'),
-                    embedding=result['embedding'],
-                    suggested_tags=result['analysis'].get('tags', ['Adoración']),
-                    tags=None
-                )
-                
-                song = Song(
-                    user_id=user['uid'],
-                    metadata=song_metadata,
-                    created_at=datetime.now(),
-                    updated_at=datetime.now()
-                )
-                
-                # Save to Firestore
-                song_ref = db.collection('songs').document()
-                song_dict = song.model_dump()
-                song_dict['id'] = song_ref.id
-                song_ref.set(song_dict)
-                
-                imported_songs.append({
-                    'id': song_ref.id,
-                    'title': result['metadata']['title']
-                })
-                
-            except Exception as e:
-                error_msg = str(e)
-                video_id = video.get('snippet', {}).get('resourceId', {}).get('videoId', 'Unknown')
-                logger.warning(f"⚠️ Skipping video '{video.get('title', 'Unknown')}' ({video_id}): {error_msg}")
-                failed_songs.append({
-                    'title': video.get('title', 'Unknown'),
-                    'url': f"https://www.youtube.com/watch?v={video_id}" if video_id != 'Unknown' else 'Unknown',
-                    'error': 'Video no disponible' if 'unavailable' in error_msg.lower() else 'Error al procesar'
-                })
+        logger.info(f"🚀 Starting playlist import of {len(video_urls)} songs (batches of {BATCH_SIZE})...")
+        
+        # Process songs in parallel batches
+        results = await process_songs_in_batches(video_urls, user['uid'], existing_urls)
+        
+        imported_songs = results['imported_songs']
+        failed_songs_from_batch = results['failed_songs']
+        cache_hits = results['cache_hits']
+        new_analyses = results['new_analyses']
+        ai_failures = results.get('ai_failures', 0)
+        
+        # Format failed songs for playlist response (match expected format)
+        failed_songs = []
+        for failed in failed_songs_from_batch:
+            # Try to find the original video title
+            video_title = 'Unknown'
+            for video in playlist_videos:
+                if video['url'] == failed['url']:
+                    video_title = video.get('title', 'Unknown')
+                    break
+            
+            failed_songs.append({
+                'title': video_title,
+                'url': failed['url'],
+                'error': failed['error']
+            })
         
         logger.info(f"📊 Playlist import stats: {cache_hits} from cache, {new_analyses} new analyses ({new_analyses} prompts used)")
+        
+        # Build message with AI failure warning if needed
+        message = f"Se importaron {len(imported_songs)} canciones exitosamente. {cache_hits} reutilizadas del cache, {new_analyses} analizadas nuevas."
+        if ai_failures > 0:
+            message += f" ⚠️ {ai_failures} canciones con análisis por defecto."
         
         return {
             "success": True,
@@ -1488,15 +1609,51 @@ async def import_playlist_from_youtube(
             "failed": len(failed_songs),
             "cache_hits": cache_hits,
             "new_analyses": new_analyses,
+            "ai_failures": ai_failures,  # New field
             "failed_songs": failed_songs,  # Lista de videos que fallaron
             "songs": imported_songs,
-            "message": f"Se importaron {len(imported_songs)} canciones exitosamente. {cache_hits} reutilizadas del cache, {new_analyses} analizadas nuevas."
+            "message": message
         }
         
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Playlist import failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/songs/import-progress")
+async def get_import_progress(
+    user: Dict[str, Any] = Depends(verify_firebase_token)
+):
+    """
+    Get the current import progress for the authenticated user
+    
+    Returns:
+        Dict with current, total, current_song, processed_songs, status
+    """
+    try:
+        user_id = user['uid']
+        
+        # Check if user has an active import
+        if user_id not in import_progress_cache:
+            return {
+                "has_progress": False,
+                "message": "No hay importación en proceso"
+            }
+        
+        progress = import_progress_cache[user_id]
+        
+        return {
+            "has_progress": True,
+            "current": progress.get('current', 0),
+            "total": progress.get('total', 0),
+            "current_song": progress.get('current_song', ''),
+            "processed_songs": progress.get('processed_songs', [])[-10:],  # Last 10 songs
+            "status": progress.get('status', 'processing')  # 'processing' or 'completed'
+        }
+        
+    except Exception as e:
+        logger.error(f"Error getting import progress: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.get("/songs")

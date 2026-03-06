@@ -1,12 +1,20 @@
 import NetInfo from '@react-native-community/netinfo';
+import Constants from 'expo-constants';
 import * as OfflineSync from './offlineSync';
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://worshiplist.onrender.com/api';
+// Try multiple sources for API URL (in order of priority)
+const API_BASE_URL = 
+  process.env.EXPO_PUBLIC_API_URL || 
+  Constants.expoConfig?.extra?.apiUrl || 
+  'https://worshiplist.onrender.com/api';
 
 // Debug: Log API URL on module load
 console.log('🌐 API Base URL:', API_BASE_URL);
+console.log('📦 process.env.EXPO_PUBLIC_API_URL:', process.env.EXPO_PUBLIC_API_URL);
+console.log('📦 Constants.expoConfig.extra.apiUrl:', Constants.expoConfig?.extra?.apiUrl);
+
 if (!API_BASE_URL || API_BASE_URL === 'undefined') {
-  console.error('❌ EXPO_PUBLIC_API_URL is not defined! Check your .env file');
+  console.error('❌ EXPO_PUBLIC_API_URL is not defined! Using fallback.');
 }
 
 export interface Song {
@@ -65,35 +73,91 @@ export class ApiClient {
     }
 
     const fullUrl = `${API_BASE_URL}${endpoint}`;
-    console.log(`📡 Making ${options.method || 'GET'} request to:`, fullUrl);
+    const timestamp = new Date().toISOString();
+    
+    console.log(`\n🚀 [${timestamp}] REQUEST START ============================`);
+    console.log(`📡 ${options.method || 'GET'} ${fullUrl}`);
+    console.log(`🔑 Token present: ${this.token ? 'YES (' + this.token.substring(0, 20) + '...)' : 'NO'}`);
+    console.log(`📦 Headers:`, JSON.stringify(headers, null, 2));
+    if (options.body) {
+      console.log(`📝 Body:`, options.body);
+    }
 
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 60000); // 60 second timeout
+      
       const response = await fetch(fullUrl, {
         ...options,
         headers,
+        signal: controller.signal,
       });
+      
+      clearTimeout(timeoutId);
+      
+      console.log(`✅ Response received: ${response.status} ${response.statusText}`);
 
       if (!response.ok) {
-        const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
-        console.error(`❌ HTTP ${response.status}:`, error);
-        throw new Error(error.detail || `HTTP ${response.status}`);
+        let errorData;
+        const contentType = response.headers.get('content-type');
+        
+        if (contentType?.includes('application/json')) {
+          errorData = await response.json().catch(() => ({ detail: 'Unknown error' }));
+        } else {
+          const text = await response.text();
+          errorData = { detail: text || 'Unknown error' };
+        }
+        
+        console.error(`❌ HTTP ERROR ${response.status}:`);
+        console.error(`   Error data:`, JSON.stringify(errorData, null, 2));
+        console.log(`❌ [${timestamp}] REQUEST FAILED ============================\n`);
+        
+        throw new Error(errorData.detail || `HTTP ${response.status}`);
       }
 
-      return response.json();
+      const data = await response.json();
+      console.log(`✅ Response data:`, JSON.stringify(data, null, 2).substring(0, 500));
+      console.log(`✅ [${timestamp}] REQUEST SUCCESS ============================\n`);
+      
+      return data;
     } catch (error: any) {
-      if (error.message === 'Network request failed') {
-        console.error('❌ Network Error - Cannot reach server at:', fullUrl);
-        console.error('   Check: 1) Backend is running, 2) Firewall allows port 8000, 3) Same WiFi network');
+      console.error(`\n❌ [${timestamp}] REQUEST EXCEPTION ============================`);
+      console.error(`   Error name: ${error.name}`);
+      console.error(`   Error message: ${error.message}`);
+      console.error(`   Full error:`, error);
+      
+      if (error.name === 'AbortError') {
+        console.error('   ⏱️  Request timeout after 60 seconds');
+        throw new Error('Request timeout - El servidor tardó demasiado en responder');
       }
+      
+      if (error.message === 'Network request failed') {
+        console.error('   🌐 Network Error - Cannot reach server at:', fullUrl);
+        console.error('   📍 API_BASE_URL:', API_BASE_URL);
+        console.error('   ⚠️  Check: Internet connection, Backend URL, Firewall');
+        throw new Error('Error de red - No se puede conectar al servidor. Verifica tu conexión.');
+      }
+      
+      console.log(`❌ [${timestamp}] REQUEST EXCEPTION END ============================\n`);
       throw error;
     }
   }
 
   async importSong(youtubeUrl: string) {
-    return this.request('/songs/import', {
-      method: 'POST',
-      body: JSON.stringify({ youtube_url: youtubeUrl }),
-    });
+    console.log('🎵 importSong called with URL:', youtubeUrl);
+    console.log('🔐 Current token:', this.token ? 'SET' : 'NOT SET');
+    
+    try {
+      const result = await this.request('/songs/import', {
+        method: 'POST',
+        body: JSON.stringify({ youtube_url: youtubeUrl }),
+      });
+      console.log('✅ importSong SUCCESS:', result.message || 'OK');
+      return result;
+    } catch (error: any) {
+      console.error('❌ importSong FAILED:', error.message);
+      throw error;
+    }
   }
 
   async importPlaylist(playlistUrl: string, maxSongs: number = 50) {
@@ -131,6 +195,10 @@ export class ApiClient {
 
   async checkPlaylistSync() {
     return this.request('/playlists/check-sync');
+  }
+
+  async getImportProgress() {
+    return this.request('/songs/import-progress');
   }
 
   async getSongs(): Promise<{ songs: Song[] }> {
