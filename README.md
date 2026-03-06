@@ -4,37 +4,16 @@ App móvil para planificación de cultos de adoración con IA.
 
 ---
 
-## 📚 Documentación
-
-### 🔐 [CREDENCIALES.md](./CREDENCIALES.md)
-**Cómo obtener todas las credenciales necesarias**
-- Firebase (Frontend y Backend)
-- Gemini AI (GRATIS)
-- Spotify OAuth
-- YouTube Music OAuth
-- 13 credenciales en total, paso a paso
-
-### 🚀 [GUIA_COMPLETA.md](./GUIA_COMPLETA.md)
-**Cómo ejecutar la app de principio a fin**
-- Prerequisitos
-- Instalación de dependencias
-- Ejecutar backend y frontend
-- Probar con Expo Go en tu teléfono
-- Solución de problemas comunes
-
----
-
-## ⚡ Quick Start
+## � Quick Start
 
 ```bash
-# 1. Configurar credenciales
-# Crea frontend/.env y backend/.env con las credenciales
-# Ver CREDENCIALES.md para detalles
+# 1. Configurar credenciales (ver CREDENCIALES.md)
+# Crear backend/.env y frontend/.env
 
 # 2. Backend
 cd backend
 python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
+venv\Scripts\activate  # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
 python server.py
 
@@ -48,22 +27,35 @@ npx expo start
 
 ---
 
-## 🚀 Tecnología
+## 📚 Documentación
 
-- **Frontend**: React Native con Expo
-- **Backend**: FastAPI con Python
-- **Base de Datos**: Firebase Firestore
-- **IA**: Google Gemini (GRATIS)
+| Archivo | Descripción |
+|---------|-------------|
+| **[SETUP.md](./SETUP.md)** | 🚀 Cómo levantar el proyecto (paso a paso) |
+| **[CREDENCIALES.md](./CREDENCIALES.md)** | 🔐 Cómo obtener todas las credenciales necesarias |
+| **[COMPONENTES.md](./COMPONENTES.md)** | 📦 Qué hace cada módulo del código (backend y frontend) |
+| **[ARCHIVOS_PRIVADOS.md](./ARCHIVOS_PRIVADOS.md)** | ⚠️ Archivos sensibles que nunca debes subir a Git |
+
+---
+
+## 🛠️ Tecnología
+
+- **Frontend:** React Native + Expo + TypeScript
+- **Backend:** FastAPI + Python 3.11
+- **Base de Datos:** Firebase Firestore
+- **IA:** Google Gemini (análisis de canciones)
+- **Arquitectura:** Clean Architecture + Service Layer Pattern
 
 ---
 
 ## ✨ Características
 
-- ✅ Análisis automático de canciones con IA
-- ✅ Importar desde YouTube y Spotify
-- ✅ Crear listas de culto organizadas
-- ✅ Exportar a PDF
-- ✅ Sincronización en la nube
+- ✅ Análisis automático de canciones con IA (BPM, tonalidad, mood)
+- ✅ Importar desde YouTube (individual o playlist completa)
+- ✅ Crear y gestionar setlists de culto
+- ✅ Sugerencias de canciones con IA
+- ✅ Modo offline con sincronización automática
+- ✅ Búsqueda por tema, mood, tonalidad
 
 ---
 

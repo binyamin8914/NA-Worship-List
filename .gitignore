@@ -77,6 +77,12 @@ agenthub/agents/youtube/db
 
 # Build caches
 .cache/
+.metro-cache/
+
+# Backup files
+*.backup
+*.bak
+*.old
 
 # Mobile development
 android-sdk/ -e 
