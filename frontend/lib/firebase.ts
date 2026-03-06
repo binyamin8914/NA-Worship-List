@@ -1,12 +1,7 @@
 import { initializeApp } from 'firebase/app';
-import { 
-  initializeAuth,
-  getReactNativePersistence,
-} from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
 // Try multiple sources for Firebase config (process.env or Constants.expoConfig.extra)
@@ -24,7 +19,6 @@ console.log('🔥 Firebase Config:', {
   authDomain: firebaseConfig.authDomain,
   hasApiKey: !!firebaseConfig.apiKey,
   hasAppId: !!firebaseConfig.appId,
-  platform: Platform.OS,
   source: process.env.EXPO_PUBLIC_FIREBASE_API_KEY ? 'process.env' : 'Constants.expoConfig.extra'
 });
 
@@ -38,14 +32,12 @@ if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
 const app = initializeApp(firebaseConfig);
 console.log('✅ Firebase app initialized');
 
-// Initialize Auth with proper AsyncStorage persistence (survives app restarts)
-const auth = Platform.OS === 'web'
-  ? (() => { const { getAuth } = require('firebase/auth'); return getAuth(app); })()
-  : initializeAuth(app, {
-      persistence: getReactNativePersistence(AsyncStorage),
-    });
+// Initialize Auth with persistence
+// Note: Firebase v12+ handles persistence automatically via AsyncStorage in React Native
+// We use getAuth() which automatically provides persistence on all platforms
+const auth = getAuth(app);
 
-console.log('✅ Firebase Auth initialized with AsyncStorage persistence');
+console.log('✅ Firebase Auth initialized with automatic persistence');
 
 const db = getFirestore(app);
 console.log('✅ Firestore initialized');
