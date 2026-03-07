@@ -3,11 +3,12 @@ services:
     name: worship-setlist-backend
     runtime: python
     plan: free
-    buildCommand: pip install -r backend/requirements.txt
-    startCommand: cd backend && uvicorn server:app --host 0.0.0.0 --port $PORT
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: PYTHON_VERSION
-        value: "3.11"
+        value: "3.11.0"
       - key: FIREBASE_SERVICE_ACCOUNT_PATH
         sync: false
       - key: EMERGENT_LLM_KEY
@@ -20,14 +21,4 @@ services:
         sync: false
       - key: YOUTUBE_REDIRECT_URI
         sync: false
-    healthCheckPath: /api/health
-  - type: web
-    name: worshiplist
-    env: python
-    region: oregon
-    rootDir: backend
-    buildCommand: "pip install -r requirements.txt"
-    startCommand: "uvicorn server:app --host 0.0.0.0 --port $PORT"
-    envVars:
-      - key: PYTHON_VERSION
-        value: 3.11.0
+    healthCheckPath: /
