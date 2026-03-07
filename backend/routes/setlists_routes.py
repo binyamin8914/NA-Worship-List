@@ -33,10 +33,24 @@ async def save_setlist(
 ):
     """Create or update a setlist"""
     try:
+        logger.info(f"Saving setlist for user {user['uid']}: {setlist_data.name}")
+        
         setlist_dict = setlist_data.model_dump()
         setlist_dict['user_id'] = user['uid']
         
+        # Validate blocks structure
+        if not setlist_dict.get('blocks'):
+            raise HTTPException(status_code=400, detail="El setlist debe tener al menos un bloque")
+        
+        # Ensure all required fields are present
+        for block in setlist_dict['blocks']:
+            if 'type' not in block:
+                raise HTTPException(status_code=400, detail="Cada bloque debe tener un tipo")
+            if 'songs' not in block:
+                block['songs'] = []
+        
         if setlist_data.id:
+            # UPDATE existing setlist
             doc_ref = db.collection('setlists').document(setlist_data.id)
             doc = doc_ref.get()
             
@@ -48,6 +62,7 @@ async def save_setlist(
                 setlist_dict['updated_at'] = datetime.now()
                 doc_ref.update(setlist_dict)
                 
+                logger.info(f"Setlist updated: {setlist_data.id}")
                 return {
                     "success": True,
                     "id": setlist_data.id,
@@ -56,6 +71,7 @@ async def save_setlist(
             else:
                 raise HTTPException(status_code=404, detail="Setlist no encontrado")
         else:
+            # CREATE new setlist
             setlist_dict['created_at'] = datetime.now()
             setlist_dict['updated_at'] = datetime.now()
             
@@ -63,6 +79,7 @@ async def save_setlist(
             setlist_dict['id'] = new_doc_ref.id
             new_doc_ref.set(setlist_dict)
             
+            logger.info(f"Setlist created: {new_doc_ref.id}")
             return {
                 "success": True,
                 "id": new_doc_ref.id,
@@ -76,18 +93,44 @@ async def save_setlist(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+
 @router.get("")
 async def get_setlists(user: Dict[str, Any] = Depends(verify_firebase_token)):
     """Get all setlists for the user"""
     try:
+        logger.info(f"Fetching setlists for user {user['uid']}")
+        
         setlists_ref = db.collection('setlists').where('user_id', '==', user['uid']).stream()
         
         setlists = []
         for doc in setlists_ref:
             setlist_data = doc.to_dict()
             setlist_data = serialize_timestamp(setlist_data)
+            
+            # Normalize blocks format for list view
+            # Frontend lista espera blocks con songs como array de IDs
+            normalized_blocks = []
+            for block in setlist_data.get('blocks', []):
+                normalized_block = {
+                    'type': block.get('type'),
+                    'songs': []
+                }
+                
+                # Extract song IDs (handle both old and new formats)
+                for song in block.get('songs', []):
+                    if isinstance(song, dict):
+                        # New format: {"id": "xxx", "customKey": null}
+                        normalized_block['songs'].append(song.get('id'))
+                    else:
+                        # Old format: "xxx" (direct ID)
+                        normalized_block['songs'].append(song)
+                
+                normalized_blocks.append(normalized_block)
+            
+            setlist_data['blocks'] = normalized_blocks
             setlists.append(setlist_data)
         
+        logger.info(f"Retrieved {len(setlists)} setlists")
         return {"setlists": setlists}
     
     except Exception as e:
@@ -102,6 +145,8 @@ async def get_setlist_detail(
 ):
     """Get detailed information for a specific setlist"""
     try:
+        logger.info(f"Fetching setlist detail: {setlist_id} for user {user['uid']}")
+        
         doc_ref = db.collection('setlists').document(setlist_id)
         doc = doc_ref.get()
         
@@ -115,24 +160,57 @@ async def get_setlist_detail(
         
         setlist_data = serialize_timestamp(setlist_data)
         
-        # Fetch song details for each block
+        # Build blocks_with_songs from blocks
+        blocks_with_songs = []
         for block in setlist_data.get('blocks', []):
-            song_id = block.get('songId')
-            if song_id:
-                song_doc = db.collection('songs').document(song_id).get()
-                if song_doc.exists:
-                    song_data = song_doc.to_dict()
-                    block['song'] = {
-                        'id': song_id,
-                        'title': song_data.get('title'),
-                        'artist': song_data.get('artist'),
-                        'youtube_url': song_data.get('youtube_url'),
-                        'bpm': song_data.get('bpm'),
-                        'key': song_data.get('key'),
-                        'mood': song_data.get('mood'),
-                        'tags': song_data.get('tags', [])
-                    }
+            block_with_songs = {
+                'type': block.get('type'),
+                'blockKey': block.get('blockKey'),
+                'songs': []
+            }
+            
+            # Fetch full song data for each song ID in the block
+            for song_ref in block.get('songs', []):
+                # Handle both formats: {"id": "xxx", "customKey": null} or "xxx"
+                song_id = song_ref.get('id') if isinstance(song_ref, dict) else song_ref
+                custom_key = song_ref.get('customKey') if isinstance(song_ref, dict) else None
+                
+                logger.info(f"Fetching song: {song_id}")
+                
+                if song_id:
+                    song_doc = db.collection('songs').document(song_id).get()
+                    if song_doc.exists:
+                        song_data = song_doc.to_dict()
+                        # Songs have metadata nested, not at root level
+                        metadata = song_data.get('metadata', {})
+                        
+                        logger.info(f"Song found: {metadata.get('title', 'NO_TITLE')}")
+                        
+                        block_with_songs['songs'].append({
+                            'id': song_id,
+                            'metadata': {
+                                'title': metadata.get('title', 'Sin título'),
+                                'artist': metadata.get('artist', 'Artista desconocido'),
+                                'youtube_url': metadata.get('youtube_url', ''),
+                                'bpm': metadata.get('bpm'),
+                                'key': metadata.get('key'),
+                                'mood': metadata.get('mood'),
+                                'theme': metadata.get('theme'),
+                            },
+                            'customKey': custom_key
+                        })
+                    else:
+                        # Song was deleted, log warning but don't fail
+                        logger.warning(f"Song {song_id} not found in setlist {setlist_id}")
+                else:
+                    logger.warning(f"Empty song_id in block {block.get('type')}")
+            
+            blocks_with_songs.append(block_with_songs)
         
+        # Replace blocks with blocks_with_songs
+        setlist_data['blocks_with_songs'] = blocks_with_songs
+        
+        logger.info(f"Setlist detail fetched successfully: {setlist_id}")
         return {"setlist": setlist_data}
     
     except HTTPException:
@@ -149,6 +227,8 @@ async def delete_setlist(
 ):
     """Delete a setlist"""
     try:
+        logger.info(f"Deleting setlist: {setlist_id} for user {user['uid']}")
+        
         doc_ref = db.collection('setlists').document(setlist_id)
         doc = doc_ref.get()
         
@@ -161,12 +241,15 @@ async def delete_setlist(
         
         doc_ref.delete()
         
+        logger.info(f"Setlist deleted successfully: {setlist_id}")
         return {"success": True, "message": "Setlist eliminado exitosamente"}
     
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Delete setlist failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
         raise HTTPException(status_code=500, detail=str(e))
 
 

@@ -24,13 +24,36 @@ async def get_ai_suggestions(
     try:
         logger.info(f"Getting AI suggestions for user {user['uid']}, theme={request.theme}, block={request.block_type}")
         
-        # Fetch user's songs
+        # Fetch user's songs with complete data
         songs_ref = db.collection('songs').where('user_id', '==', user['uid']).stream()
         
         songs_data = []
+        songs_for_ai = []  # Simplified format for AI prompt
+        
         for doc in songs_ref:
             song = doc.to_dict()
+            # Full song data in correct format for frontend
             songs_data.append({
+                'id': doc.id,
+                'user_id': song.get('user_id'),
+                'metadata': {
+                    'title': song.get('title'),
+                    'artist': song.get('artist'),
+                    'youtube_url': song.get('youtube_url', ''),
+                    'bpm': song.get('bpm'),
+                    'key': song.get('key'),
+                    'mood': song.get('mood'),
+                    'theme': song.get('theme'),
+                    'lyrics': song.get('lyrics'),
+                    'description': song.get('description'),
+                    'tags': song.get('tags', []),
+                    'suggested_tags': song.get('suggested_tags', [])
+                },
+                'created_at': song.get('created_at'),
+                'updated_at': song.get('updated_at')
+            })
+            # Simplified format for AI analysis
+            songs_for_ai.append({
                 'id': doc.id,
                 'title': song.get('title'),
                 'artist': song.get('artist'),
@@ -38,17 +61,16 @@ async def get_ai_suggestions(
                 'key': song.get('key'),
                 'mood': song.get('mood'),
                 'theme': song.get('theme'),
-                'tags': song.get('tags', []),
-                'suggested_tags': song.get('suggested_tags', [])
+                'tags': song.get('tags', []) + song.get('suggested_tags', [])
             })
         
         if not songs_data:
             raise HTTPException(status_code=400, detail="No hay canciones en tu biblioteca")
         
-        # Exclude songs already in setlist
-        available_songs = [s for s in songs_data if s['id'] not in request.existing_songs]
+        # Exclude songs already in setlist (use simple format for filtering)
+        available_songs_simple = [s for s in songs_for_ai if s['id'] not in request.existing_songs]
         
-        if not available_songs:
+        if not available_songs_simple:
             raise HTTPException(status_code=400, detail="No hay más canciones disponibles para sugerir")
         
         # Filter by block type mood preference
@@ -61,10 +83,10 @@ async def get_ai_suggestions(
         
         preferred_moods = mood_preferences.get(request.block_type, [])
         if preferred_moods:
-            mood_filtered = [s for s in available_songs if s.get('mood') in preferred_moods]
+            mood_filtered = [s for s in available_songs_simple if s.get('mood') in preferred_moods]
             # Use mood-filtered if we have enough, otherwise use all available
             if len(mood_filtered) >= 3:
-                available_songs = mood_filtered
+                available_songs_simple = mood_filtered
         
         # Build context from theme (may include tags from frontend)
         context = request.theme
@@ -76,7 +98,7 @@ Tema del servicio: {context}
 Tipo de bloque: {request.block_type}
 
 Biblioteca de canciones disponibles:
-{chr(10).join([f"- ID: {s['id']} | {s['title']} por {s['artist']} | BPM: {s['bpm']} | Tono: {s['key']} | Mood: {s['mood']} | Tema: {s['theme']} | Tags: {', '.join(s['tags'] + s['suggested_tags'])}" for s in available_songs[:100]])}
+{chr(10).join([f"- ID: {s['id']} | {s['title']} por {s['artist']} | BPM: {s['bpm']} | Tono: {s['key']} | Mood: {s['mood']} | Tema: {s['theme']} | Tags: {', '.join(s['tags'])}" for s in available_songs_simple[:100]])}
 
 Por favor, sugiere {desired_count} canciones de esta biblioteca que sean apropiadas para:
 - El tema: "{context}"  
@@ -119,10 +141,10 @@ Ejemplo: ["song_id_1", "song_id_2", "song_id_3"]
             logger.error(f"Failed to parse AI response: {e}")
             raise HTTPException(status_code=500, detail="Error al procesar respuesta de IA")
         
-        # Filter valid IDs and get full song data
+        # Filter valid IDs and get full song data in correct format
         suggested_songs = []
         for song_id in suggested_ids:
-            matching_song = next((s for s in available_songs if s['id'] == song_id), None)
+            matching_song = next((s for s in songs_data if s['id'] == song_id), None)
             if matching_song:
                 suggested_songs.append(matching_song)
         

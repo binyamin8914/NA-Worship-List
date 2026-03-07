@@ -96,6 +96,7 @@ class Setlist(BaseModel):
 
 
 class SaveSetlistRequest(BaseModel):
+    id: Optional[str] = None
     name: str
     theme: str
     blocks: List[Dict[str, Any]]  # [{type: "rapidas", songs: ["song_id1", ...]}]
