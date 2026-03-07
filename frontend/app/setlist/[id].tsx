@@ -32,6 +32,7 @@ const getDisplayKey = (key: string): string => {
 interface SongMetadata {
   title: string;
   artist?: string;
+  youtube_url?: string;
   bpm?: number;
   key?: string;
   theme?: string;
@@ -174,7 +175,10 @@ export default function SetlistDetailScreen() {
           <tr style="border-bottom: 1px solid #e9ecef;">
             <td style="padding: ${cellPadding}; text-align: center; font-weight: bold; color: ${color}; font-size: 12px;">${index + 1}</td>
             <td style="padding: ${cellPadding};">
-              <div style="font-weight: 600; font-size: ${titleFontSize}; margin-bottom: 2px; color: #212529;">${song.metadata?.title || 'Sin título'}</div>
+              <div style="font-weight: 600; font-size: ${titleFontSize}; margin-bottom: 2px; color: #212529;">
+                ${song.metadata?.title || 'Sin título'}
+                ${song.metadata?.youtube_url ? `<a href="${song.metadata.youtube_url}" style="margin-left: 6px; color: ${color}; font-size: 10px; text-decoration: none; font-weight: 500;" target="_blank">ver video</a>` : ''}
+              </div>
               <div style="color: #6c757d; font-size: ${artistFontSize};">${song.metadata?.artist || 'Artista desconocido'}</div>
               ${hasKeyMismatch ? `<div style="color: ${color}; font-size: 9px; font-weight: 600; margin-top: 2px;">* Tono modificado</div>` : ''}
             </td>
