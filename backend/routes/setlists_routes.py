@@ -126,6 +126,7 @@ async def get_setlist_detail(
                         'id': song_id,
                         'title': song_data.get('title'),
                         'artist': song_data.get('artist'),
+                        'youtube_url': song_data.get('youtube_url'),
                         'bpm': song_data.get('bpm'),
                         'key': song_data.get('key'),
                         'mood': song_data.get('mood'),

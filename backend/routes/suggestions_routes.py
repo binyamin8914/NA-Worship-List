@@ -22,7 +22,7 @@ async def get_ai_suggestions(
 ):
     """Get AI-powered song suggestions for a setlist"""
     try:
-        logger.info(f"Getting AI suggestions for user {user['uid']}")
+        logger.info(f"Getting AI suggestions for user {user['uid']}, theme={request.theme}, block={request.block_type}")
         
         # Fetch user's songs
         songs_ref = db.collection('songs').where('user_id', '==', user['uid']).stream()
@@ -38,32 +38,57 @@ async def get_ai_suggestions(
                 'key': song.get('key'),
                 'mood': song.get('mood'),
                 'theme': song.get('theme'),
-                'tags': song.get('tags', [])
+                'tags': song.get('tags', []),
+                'suggested_tags': song.get('suggested_tags', [])
             })
         
         if not songs_data:
             raise HTTPException(status_code=400, detail="No hay canciones en tu biblioteca")
         
-        # Build prompt for AI
-        context = request.context if request.context else "Setlist general de adoración"
-        desired_count = request.desired_count if request.desired_count else 5
+        # Exclude songs already in setlist
+        available_songs = [s for s in songs_data if s['id'] not in request.existing_songs]
+        
+        if not available_songs:
+            raise HTTPException(status_code=400, detail="No hay más canciones disponibles para sugerir")
+        
+        # Filter by block type mood preference
+        mood_preferences = {
+            'rapidas': ['Fast/High-Energy', 'Moderate', 'Upbeat'],
+            'lentas': ['Slow/Intimate', 'Moderate', 'Reflective'],
+            'ofrenda': ['Slow/Intimate', 'Moderate', 'Reflective'],
+            'final': ['Slow/Intimate', 'Moderate', 'Upbeat']
+        }
+        
+        preferred_moods = mood_preferences.get(request.block_type, [])
+        if preferred_moods:
+            mood_filtered = [s for s in available_songs if s.get('mood') in preferred_moods]
+            # Use mood-filtered if we have enough, otherwise use all available
+            if len(mood_filtered) >= 3:
+                available_songs = mood_filtered
+        
+        # Build context from theme (may include tags from frontend)
+        context = request.theme
+        desired_count = 5
         
         prompt = f"""Eres un asistente para planificar setlists de adoración cristiana evangélica.
 
-Contexto del servicio: {context}
+Tema del servicio: {context}
+Tipo de bloque: {request.block_type}
 
 Biblioteca de canciones disponibles:
-{chr(10).join([f"- {s['title']} por {s['artist']} | BPM: {s['bpm']} | Key: {s['key']} | Mood: {s['mood']} | Theme: {s['theme']} | Tags: {', '.join(s['tags'])}" for s in songs_data])}
+{chr(10).join([f"- ID: {s['id']} | {s['title']} por {s['artist']} | BPM: {s['bpm']} | Tono: {s['key']} | Mood: {s['mood']} | Tema: {s['theme']} | Tags: {', '.join(s['tags'] + s['suggested_tags'])}" for s in available_songs[:100]])}
 
-Por favor, sugiere {desired_count} canciones de esta biblioteca que fluyan bien juntas para este contexto.
+Por favor, sugiere {desired_count} canciones de esta biblioteca que sean apropiadas para:
+- El tema: "{context}"  
+- Tipo de bloque: "{request.block_type}"
 
 Considera:
-1. Progresión de mood (generalmente de energético a íntimo)
-2. Compatibilidad de keys (preferir keys cercanas)
-3. Transiciones de BPM suaves
-4. Coherencia temática
+1. Relevancia temática (busca canciones que hablen del tema indicado)
+2. Adecuación al tipo de bloque (rápidas/lentas/ofrenda/final)
+3. Diversidad de artistas
+4. Tags y themes de las canciones
 
-Responde SOLO con un JSON array de IDs de canciones en el orden sugerido, sin explicación adicional.
+Responde SOLO con un JSON array de IDs de canciones en orden de relevancia, sin explicación adicional.
 Ejemplo: ["song_id_1", "song_id_2", "song_id_3"]
 """
         
@@ -97,13 +122,16 @@ Ejemplo: ["song_id_1", "song_id_2", "song_id_3"]
         # Filter valid IDs and get full song data
         suggested_songs = []
         for song_id in suggested_ids:
-            matching_song = next((s for s in songs_data if s['id'] == song_id), None)
+            matching_song = next((s for s in available_songs if s['id'] == song_id), None)
             if matching_song:
                 suggested_songs.append(matching_song)
         
+        logger.info(f"Returning {len(suggested_songs)} AI suggestions")
+        
         return {
-            "suggestions": suggested_songs,
-            "count": len(suggested_songs)
+            "songs": suggested_songs,
+            "ai_message": f"Sugerencias basadas en: {context}",
+            "source": "ai"
         }
     
     except HTTPException:
