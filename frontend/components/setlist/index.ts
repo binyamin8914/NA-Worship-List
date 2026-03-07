@@ -5,3 +5,7 @@ export { SaveModal } from './SaveModal';
 export { KeySelectorModal } from './KeySelectorModal';
 export { SuggestionsModal } from './SuggestionsModal';
 export { LibraryTab } from './LibraryTab';
+export { SearchBar } from './SearchBar';
+export { TagChipsRow } from './TagChipsRow';
+export { MoodFilters } from './MoodFilters';
+export { SongListItem } from './SongListItem';

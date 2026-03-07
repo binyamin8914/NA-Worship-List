@@ -41,10 +41,10 @@ export default function SetlistScreen() {
   const [aiSuggestions, setAiSuggestions] = useState<Song[]>([]);
   const [aiMessage, setAiMessage] = useState<string>('');
   
-  // Semantic Search state
-  const [themeSearchQuery, setThemeSearchQuery] = useState('');
-  const [themeSearchResults, setThemeSearchResults] = useState<Song[]>([]);
-  const [loadingThemeSearch, setLoadingThemeSearch] = useState(false);
+  // Dynamic Tags state
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [suggestedTags, setSuggestedTags] = useState<string[]>([]);
+  const [loadingSuggestedTags, setLoadingSuggestedTags] = useState(false);
   
   // Save modal state
   const [showSaveModal, setShowSaveModal] = useState(false);
@@ -99,7 +99,7 @@ export default function SetlistScreen() {
       });
     }
 
-    if (params.postPreaching === 'true' || params.postPreaching === true) {
+    if (params.postPreaching === 'true') {
       newBlocks.push({
         type: 'postPreaching',
         title: 'Post Predicación',
@@ -110,7 +110,7 @@ export default function SetlistScreen() {
       });
     }
 
-    if (params.closingSong === 'true' || params.closingSong === true) {
+    if (params.closingSong === 'true') {
       newBlocks.push({
         type: 'final',
         title: Texts.blocks.final,
@@ -121,7 +121,7 @@ export default function SetlistScreen() {
       });
     }
 
-    if (params.others === 'true' || params.others === true) {
+    if (params.others === 'true') {
       const othersTitle = params.othersReason ? `Otros (${params.othersReason})` : 'Otros';
       const othersCount = parseInt(params.othersCount as string) || 3;
       newBlocks.push({
@@ -142,8 +142,7 @@ export default function SetlistScreen() {
     setCurrentBlock(block);
     setShowSuggestions(true);
     setSearchQuery('');
-    setThemeSearchQuery('');
-    setThemeSearchResults([]);
+    setSelectedTags([]);
     
     // Inicializar mood filter según el tipo de bloque
     if (block.type === 'rapidas') {
@@ -155,9 +154,10 @@ export default function SetlistScreen() {
     }
     
     loadLibrarySongs(block);
+    // Tags will be loaded automatically by useEffect when librarySongs updates
   };
 
-  const loadAISuggestions = async (block: SetlistBlock) => {
+  const loadAISuggestions = async (block: SetlistBlock, tags: string[]) => {
     setLoadingAI(true);
     setAiSuggestions([]);
     setAiMessage('');
@@ -170,20 +170,29 @@ export default function SetlistScreen() {
         // Get IDs of songs already in setlist
         const existingSongIds = blocks.flatMap(b => b.songs.map(s => s.id));
         
+        // Build request with selected tags
+        const theme = params.theme as string || 'adoración';
+        const themeWithTags = tags.length > 0 
+          ? `${theme} con enfoque en: ${tags.join(', ')}`
+          : theme;
+        
         const response = await apiClient.getAISuggestions({
-          theme: params.theme as string || 'adoración',
+          theme: themeWithTags,
           block_type: block.type,
           existing_songs: existingSongIds,
         });
         
         // Show only AI suggestions (up to 5)
-        if (response.suggestions && response.suggestions.length > 0) {
-          const topSuggestions = response.suggestions.slice(0, 5);
+        if (response.songs && response.songs.length > 0) {
+          const topSuggestions = response.songs.slice(0, 5);
           setAiSuggestions(topSuggestions);
           
-          // Short message
-          const theme = params.theme as string || 'adoración';
-          setAiMessage(`Te sugiero estas canciones conforme a "${theme}"`);
+          // Build message
+          let message = `Te sugiero estas canciones conforme a "${theme}"`;
+          if (tags.length > 0) {
+            message += ` (${tags.join(', ')})`;
+          }
+          setAiMessage(message);
         } else {
           setAiMessage('No se encontraron sugerencias para este tema');
         }
@@ -214,27 +223,162 @@ export default function SetlistScreen() {
     }
   };
 
-  // Semantic Search function
-  const handleThemeSearch = async () => {
-    if (!themeSearchQuery.trim()) return;
-    
-    setLoadingThemeSearch(true);
-    setThemeSearchResults([]);
-    
+  // Load suggested tags based on theme or search query
+  const loadSuggestedTagsForTheme = async () => {
+    setLoadingSuggestedTags(true);
     try {
-      const token = await getIdToken();
-      if (token) {
-        apiClient.setToken(token);
-        const response = await apiClient.searchByTheme(themeSearchQuery);
-        setThemeSearchResults(response.songs || []);
+      const theme = params.theme as string || 'adoración';
+      
+      console.log('🏷️ Loading tags for theme:', theme);
+      console.log('📚 Total library songs:', librarySongs.length);
+      
+      if (librarySongs.length === 0) {
+        // If no songs loaded yet, wait a bit and try again
+        console.log('⚠️ No songs loaded yet');
+        setSuggestedTags([]);
+        setLoadingSuggestedTags(false);
+        return;
+      }
+      
+      // Filter songs that match the theme (by theme field or tags)
+      const themeLower = theme.toLowerCase();
+      const themeSongs = librarySongs.filter(song => {
+        const songTheme = song.metadata?.theme?.toLowerCase() || '';
+        const songTags = song.metadata?.tags?.map(t => t.toLowerCase()) || [];
+        const songTitle = song.metadata?.title?.toLowerCase() || '';
+        const songDescription = song.metadata?.description?.toLowerCase() || '';
+        
+        return songTheme.includes(themeLower) || 
+               songTags.some(tag => tag.includes(themeLower)) ||
+               songTitle.includes(themeLower) ||
+               songDescription.includes(themeLower);
+      });
+      
+      console.log('🎯 Songs matching theme:', themeSongs.length);
+      
+      // If no songs match theme, use all library songs for general tags
+      const songsToProcess = themeSongs.length > 0 ? themeSongs : librarySongs;
+      
+      console.log('🔍 Processing songs:', songsToProcess.length);
+      
+      // Log first song metadata to see what we have
+      if (songsToProcess.length > 0) {
+        console.log('📝 Sample song metadata:', {
+          title: songsToProcess[0].metadata?.title,
+          theme: songsToProcess[0].metadata?.theme,
+          tags: songsToProcess[0].metadata?.tags,
+          mood: songsToProcess[0].metadata?.mood,
+        });
+      }
+      
+      if (songsToProcess.length > 0) {
+        const allTags = extractTagsFromSongs(songsToProcess);
+        console.log('✅ Extracted tags:', allTags.slice(0, 10));
+        setSuggestedTags(allTags.slice(0, 10)); // Top 10 most common tags
+      } else {
+        console.log('❌ No songs to process');
+        setSuggestedTags([]);
       }
     } catch (error: any) {
-      console.error('Theme search error:', error);
-      showAlert('Error', 'No se pudo realizar la búsqueda temática', [{ text: 'OK' }], 'alert-circle');
+      console.error('Error loading suggested tags:', error);
+      setSuggestedTags([]);
     } finally {
-      setLoadingThemeSearch(false);
+      setLoadingSuggestedTags(false);
     }
   };
+
+  // Update suggested tags based on search query
+  const updateSuggestedTagsForSearch = (query: string) => {
+    if (!query.trim()) {
+      // If search is empty, reload theme-based tags
+      loadSuggestedTagsForTheme();
+      return;
+    }
+
+    // Filter library songs by query and extract tags
+    const filteredSongs = librarySongs.filter(song => {
+      const title = song.metadata?.title?.toLowerCase() || '';
+      const artist = song.metadata?.artist?.toLowerCase() || '';
+      const description = song.metadata?.description?.toLowerCase() || '';
+      const searchLower = query.toLowerCase();
+      return title.includes(searchLower) || 
+             artist.includes(searchLower) || 
+             description.includes(searchLower);
+    });
+
+    if (filteredSongs.length > 0) {
+      const tags = extractTagsFromSongs(filteredSongs);
+      setSuggestedTags(tags.slice(0, 10));
+    } else {
+      setSuggestedTags([]);
+    }
+  };
+
+  // Extract and count tags from songs
+  const extractTagsFromSongs = (songs: Song[]): string[] => {
+    const tagCounts: { [key: string]: number } = {};
+    
+    console.log('🔍 Extracting tags from', songs.length, 'songs');
+    
+    songs.forEach(song => {
+      // Combine both user tags and suggested tags
+      const userTags = song.metadata?.tags || [];
+      const suggestedTags = song.metadata?.suggested_tags || [];
+      const allSongTags = [...userTags, ...suggestedTags];
+      
+      console.log(`  📌 ${song.metadata?.title}: user_tags=${userTags.length}, suggested_tags=${suggestedTags.length}, theme="${song.metadata?.theme || ''}"`);
+      
+      allSongTags.forEach(tag => {
+        const tagLower = tag.toLowerCase();
+        tagCounts[tagLower] = (tagCounts[tagLower] || 0) + 1;
+      });
+      
+      // Also add theme as a tag (weighted higher)
+      if (song.metadata?.theme) {
+        const theme = song.metadata.theme.toLowerCase();
+        tagCounts[theme] = (tagCounts[theme] || 0) + 2; // Weight theme higher
+      }
+      
+      // Add mood as a tag too
+      if (song.metadata?.mood) {
+        const mood = song.metadata.mood.toLowerCase();
+        tagCounts[mood] = (tagCounts[mood] || 0) + 1;
+      }
+    });
+
+    console.log('📊 Tag counts:', tagCounts);
+
+    // Sort by frequency and return unique tags
+    const sortedTags = Object.entries(tagCounts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([tag]) => tag);
+      
+    console.log('🏆 Top tags:', sortedTags.slice(0, 10));
+    
+    return sortedTags;
+  };
+
+  // Toggle tag selection
+  const handleTagToggle = (tag: string) => {
+    setSelectedTags(prev => {
+      if (prev.includes(tag)) {
+        return prev.filter(t => t !== tag);
+      } else {
+        return [...prev, tag];
+      }
+    });
+  };
+
+  // Update tags when search query changes
+  useEffect(() => {
+    if (showSuggestions && librarySongs.length > 0) {
+      const handler = setTimeout(() => {
+        updateSuggestedTagsForSearch(searchQuery);
+      }, 300); // Debounce 300ms
+      
+      return () => clearTimeout(handler);
+    }
+  }, [searchQuery, showSuggestions, librarySongs]);
 
   const handleSelectSong = (song: Song) => {
     if (!currentBlock) return;
@@ -258,8 +402,8 @@ export default function SetlistScreen() {
     setShowSuggestions(false);
     setCurrentBlock(null);
     setSearchQuery('');
-    setThemeSearchQuery('');
-    setThemeSearchResults([]);
+    setSelectedTags([]);
+    setSuggestedTags([]);
   };
 
   const handleRemoveSong = (blockType: string, songIndex: number) => {
@@ -443,8 +587,8 @@ export default function SetlistScreen() {
           setShowSuggestions(false);
           setCurrentBlock(null);
           setSearchQuery('');
-          setThemeSearchQuery('');
-          setThemeSearchResults([]);
+          setSelectedTags([]);
+          setSuggestedTags([]);
           setAiSuggestions([]);
           setAiMessage('');
           setMoodFilter('');
@@ -459,18 +603,13 @@ export default function SetlistScreen() {
         loadingAI={loadingAI}
         aiSuggestions={aiSuggestions}
         aiMessage={aiMessage}
-        themeSearchQuery={themeSearchQuery}
-        onThemeSearchQueryChange={(query) => {
-          setThemeSearchQuery(query);
-          if (!query.trim()) {
-            setThemeSearchResults([]);
-          }
-        }}
-        onThemeSearch={handleThemeSearch}
-        themeSearchResults={themeSearchResults}
-        loadingThemeSearch={loadingThemeSearch}
         moodFilter={moodFilter}
         onMoodFilterChange={setMoodFilter}
+        theme={params.theme as string || 'adoración'}
+        selectedTags={selectedTags}
+        onTagToggle={handleTagToggle}
+        suggestedTags={suggestedTags}
+        loadingSuggestedTags={loadingSuggestedTags}
       />
 
       <SaveModal

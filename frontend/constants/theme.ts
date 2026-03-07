@@ -86,8 +86,8 @@ export const Texts = {
   
   // Configuración
   setup: {
-    title: 'Configuración de Culto',
-    subtitle: 'Define la estructura de tu servicio',
+    title: 'Configuración del culto',
+    subtitle: 'Define la estructura del servicio',
     fastSongs: 'Canciones Rápidas',
     slowSongs: 'Canciones Lentas',
     offering: 'Ofrenda',

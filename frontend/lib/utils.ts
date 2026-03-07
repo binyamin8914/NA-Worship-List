@@ -5,12 +5,17 @@
 import { Song } from './api';
 
 /**
- * Get tags from a song, preferring user-defined tags over AI-suggested tags
+ * Get tags from a song (combines user-defined tags AND AI-suggested tags)
  * @param song The song object containing metadata
- * @returns Array of tag strings
+ * @returns Array of tag strings (unique, no duplicates)
  */
 export function getSongTags(song: Song): string[] {
-  return song.metadata?.tags || song.metadata?.suggested_tags || [];
+  const userTags = song.metadata?.tags || [];
+  const suggestedTags = song.metadata?.suggested_tags || [];
+  
+  // Combine both and remove duplicates
+  const allTags = [...userTags, ...suggestedTags];
+  return [...new Set(allTags)];
 }
 
 /**

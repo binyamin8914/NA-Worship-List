@@ -15,17 +15,18 @@ interface SuggestionsModalProps {
   librarySongs: Song[];
   loadingSuggestions: boolean;
   onSelectSong: (song: Song) => void;
-  onLoadAISuggestions?: (block: SetlistBlock) => void;
+  onLoadAISuggestions?: (block: SetlistBlock, selectedTags: string[]) => void;
   loadingAI?: boolean;
   aiSuggestions?: Song[];
   aiMessage?: string;
-  themeSearchQuery: string;
-  onThemeSearchQueryChange: (query: string) => void;
-  onThemeSearch: () => void;
-  themeSearchResults: Song[];
-  loadingThemeSearch: boolean;
   moodFilter: 'Fast/High-Energy' | 'Slow/Intimate' | '';
   onMoodFilterChange: (filter: 'Fast/High-Energy' | 'Slow/Intimate' | '') => void;
+  // New props for tags
+  theme: string;
+  selectedTags: string[];
+  onTagToggle: (tag: string) => void;
+  suggestedTags: string[];
+  loadingSuggestedTags?: boolean;
 }
 
 export const SuggestionsModal: React.FC<SuggestionsModalProps> = ({
@@ -41,13 +42,13 @@ export const SuggestionsModal: React.FC<SuggestionsModalProps> = ({
   loadingAI,
   aiSuggestions,
   aiMessage,
-  themeSearchQuery,
-  onThemeSearchQueryChange,
-  onThemeSearch,
-  themeSearchResults,
-  loadingThemeSearch,
   moodFilter,
   onMoodFilterChange,
+  theme,
+  selectedTags,
+  onTagToggle,
+  suggestedTags,
+  loadingSuggestedTags,
 }) => {
   return (
     <Modal
@@ -79,13 +80,13 @@ export const SuggestionsModal: React.FC<SuggestionsModalProps> = ({
             loadingAI={loadingAI}
             aiSuggestions={aiSuggestions || []}
             aiMessage={aiMessage || ''}
-            themeSearchQuery={themeSearchQuery}
-            onThemeSearchQueryChange={onThemeSearchQueryChange}
-            onThemeSearch={onThemeSearch}
             moodFilter={moodFilter}
             onMoodFilterChange={onMoodFilterChange}
-            themeSearchResults={themeSearchResults}
-            loadingThemeSearch={loadingThemeSearch}
+            theme={theme}
+            selectedTags={selectedTags}
+            onTagToggle={onTagToggle}
+            suggestedTags={suggestedTags}
+            loadingSuggestedTags={loadingSuggestedTags}
           />
         </View>
       </View>

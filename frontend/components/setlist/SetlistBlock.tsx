@@ -60,7 +60,7 @@ export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
                     size={hasCustomKey ? 18 : 16} 
                     color={hasCustomKey ? block.color : QuadrangularTheme.text.secondary} 
                   />
-                  {hasCustomKey && (
+                  {song.customKey && (
                     <Text style={[styles.keyButtonText, { color: block.color }]}>
                       {getDisplayKey(song.customKey)}
                     </Text>
