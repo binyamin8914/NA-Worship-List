@@ -160,8 +160,22 @@ Ejemplo: ["song_id_1", "song_id_2", "song_id_3"]
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"AI suggestions failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        error_msg = str(e)
+        logger.error(f"AI suggestions failed: {error_msg}")
+        
+        # Detectar errores de cuota específicamente
+        if 'QUOTA_EXCEEDED' in error_msg:
+            raise HTTPException(
+                status_code=429,
+                detail="Has alcanzado el límite diario de sugerencias de IA. La cuota se renueva cada 24 horas. Puedes seguir usando el buscador manual mientras tanto."
+            )
+        elif '429' in error_msg or 'rate limit' in error_msg.lower() or 'quota' in error_msg.lower():
+            raise HTTPException(
+                status_code=429,
+                detail="Límite de solicitudes de IA alcanzado. Intenta de nuevo en unos minutos o mañana."
+            )
+        else:
+            raise HTTPException(status_code=500, detail=f"Error al generar sugerencias: {error_msg}")
 
 
 @router.post("/youtube-ai")

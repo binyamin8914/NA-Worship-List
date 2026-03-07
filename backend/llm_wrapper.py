@@ -31,12 +31,25 @@ class LlmChat:
             }]
         }
         
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(url, json=payload)
-            response.raise_for_status()
-            data = response.json()
-            
-            if 'candidates' in data and len(data['candidates']) > 0:
-                return data['candidates'][0]['content']['parts'][0]['text']
+        try:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                response = await client.post(url, json=payload)
+                response.raise_for_status()
+                data = response.json()
+                
+                if 'candidates' in data and len(data['candidates']) > 0:
+                    return data['candidates'][0]['content']['parts'][0]['text']
+                else:
+                    raise Exception(f"No response from AI: {data}")
+        except httpx.HTTPStatusError as e:
+            # Detectar errores de cuota/rate limit
+            if e.response.status_code == 429:
+                raise Exception("QUOTA_EXCEEDED: Has alcanzado el límite de solicitudes de IA por hoy. Intenta de nuevo mañana.")
+            elif e.response.status_code == 403:
+                error_data = e.response.json() if e.response.text else {}
+                error_msg = str(error_data)
+                if 'RESOURCE_EXHAUSTED' in error_msg or 'quota' in error_msg.lower():
+                    raise Exception("QUOTA_EXCEEDED: Has alcanzado el límite de solicitudes de IA por hoy. Intenta de nuevo mañana.")
+                raise Exception(f"Error de permisos en API de IA: {error_msg}")
             else:
-                raise Exception(f"No response from AI: {data}")
+                raise Exception(f"Error en API de IA (código {e.response.status_code}): {e.response.text}")

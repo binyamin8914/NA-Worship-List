@@ -292,6 +292,7 @@ export default function SetlistDetailScreen() {
               color: #495057;
               margin-bottom: 6px;
               line-height: 1.4;
+              text-align: center;
             }
           </style>
         </head>

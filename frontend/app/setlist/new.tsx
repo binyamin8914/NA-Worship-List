@@ -202,7 +202,47 @@ export default function SetlistScreen() {
       }
     } catch (error: any) {
       console.error('AI suggestions error:', error);
-      setAiMessage('Error al cargar sugerencias. Inténtalo de nuevo.');
+      
+      // Mostrar mensaje específico según el tipo de error
+      let errorTitle = '⚠️ No se pudieron generar sugerencias';
+      let errorMessage = '';
+      
+      if (error.message && (error.message.includes('429') || error.message.includes('alcanzado') || error.message.includes('límite'))) {
+        errorTitle = '🚫 Límite de Sugerencias de IA Alcanzado';
+        errorMessage = 'Has alcanzado el límite diario de sugerencias con IA.\n\n';
+        errorMessage += 'Esto puede ocurrir si importaste muchas canciones hoy (cada canción usa análisis de IA).\n\n';
+        errorMessage += '✅ Soluciones:\n';
+        errorMessage += '• Usa el buscador manual y filtros por Tags/Mood\n';
+        errorMessage += '• Espera 24 horas para que se renueve tu cuota gratuita\n';
+        errorMessage += '• 💎 Contrata Premium para no tener límites';
+        
+        // Mostrar alerta con botón de cerrar
+        showAlert(errorTitle, errorMessage, [
+          { text: 'Entendido', onPress: () => {} }
+        ], 'alert-circle');
+        
+        setAiMessage('⚠️ Límite de IA alcanzado. Usa filtros manuales.');
+      } else if (error.message && error.message.includes('quota')) {
+        errorTitle = '🚫 Cuota de IA Agotada';
+        errorMessage = 'La cuota gratuita de análisis con IA se ha agotado por hoy.\n\n';
+        errorMessage += 'Se renueva automáticamente cada 24 horas.\n\n';
+        errorMessage += '💎 Con Premium no tendrás límites de análisis.';
+        
+        showAlert(errorTitle, errorMessage, [
+          { text: 'Cerrar', onPress: () => {} }
+        ], 'information-circle');
+        
+        setAiMessage('⚠️ Cuota de IA agotada. Se renueva en 24h.');
+      } else {
+        errorMessage = 'No se pudieron generar sugerencias automáticas.\n\n';
+        errorMessage += 'Puedes usar el buscador manual y los filtros por Tags y Mood para encontrar canciones apropiadas.';
+        
+        showAlert(errorTitle, errorMessage, [
+          { text: 'OK', onPress: () => {} }
+        ], 'alert-circle');
+        
+        setAiMessage('❌ Error al cargar sugerencias. Usa buscador manual.');
+      }
     } finally {
       setLoadingAI(false);
     }

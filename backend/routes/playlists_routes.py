@@ -102,6 +102,7 @@ async def link_playlist(
         failed_songs_from_batch = results['failed_songs']
         cache_hits = results['cache_hits']
         new_analyses = results['new_analyses']
+        ai_failures = results['ai_failures']
         
         failed_songs = []
         for failed in failed_songs_from_batch:
@@ -158,6 +159,9 @@ async def link_playlist(
                 "failed_songs": failed_songs,
                 "playlist_id": link_id,
                 "playlist_title": playlist_title,
+                "cache_hits": cache_hits,
+                "new_analyses": new_analyses,
+                "ai_failures": ai_failures,
                 "message": f"Playlist vinculada. Se importaron {len(imported_songs)} canciones."
             }
         else:
@@ -167,6 +171,9 @@ async def link_playlist(
                 "imported": len(imported_songs),
                 "failed": len(failed_songs),
                 "failed_songs": failed_songs,
+                "cache_hits": cache_hits,
+                "new_analyses": new_analyses,
+                "ai_failures": ai_failures,
                 "message": f"Se importaron {len(imported_songs)} canciones."
             }
             

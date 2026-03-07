@@ -577,6 +577,35 @@ export default function LibraryScreen() {
             setShowImportModal(false);
             loadSongs();
             
+            // Mostrar mensaje detallado con estadísticas de análisis de IA
+            const newAnalyses = response.new_analyses || 0;
+            const cacheHits = response.cache_hits || 0;
+            const aiFailures = response.ai_failures || 0;
+            const totalAnalyzed = newAnalyses + cacheHits;
+            
+            let detailMessage = `Se importaron ${response.imported} canción(es) exitosamente.`;
+            
+            if (newAnalyses > 0) {
+              detailMessage += `\n\n📊 Se analizaron ${newAnalyses} canción(es) con IA.`;
+              
+              if (aiFailures > 0) {
+                const remainingQuota = newAnalyses - aiFailures;
+                detailMessage += `\n\n⚠️ Límite de IA alcanzado después de ${remainingQuota} análisis.`;
+                detailMessage += `\n\nℹ️ Las ${aiFailures} canciones restantes se guardaron con análisis básico.`;
+                detailMessage += `\n\n💎 Contrata Premium para análisis ilimitados, o espera 24 horas para que se renueve tu cuota gratuita y puedas analizar las canciones faltantes.`;
+              }
+            }
+            
+            if (cacheHits > 0) {
+              detailMessage += `\n\n⚡ ${cacheHits} canción(es) usaron análisis previo (sin consumir cuota de IA).`;
+            }
+            
+            if (response.failed > 0) {
+              detailMessage += `\n\n❌ ${response.failed} canción(es) no pudieron importarse (videos privados o no disponibles).`;
+            }
+            
+            showCustomAlert('✅ Importación Completa', detailMessage, [{ text: 'OK' }], 'checkmark-circle');
+            
             if (shouldLink) {
               setTimeout(checkPlaylistStatus, 1000);
             }
