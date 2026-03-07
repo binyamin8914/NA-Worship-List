@@ -25,14 +25,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Listen to auth state changes
-    // Firebase automatically checks AsyncStorage for persisted session
+    // Firebase automatically checks AsyncStorage for persisted session and manages token refresh
+    console.log('🔐 Setting up auth state listener...');
     const unsubscribe = onAuthStateChanged(auth, (user) => {
-      console.log('👤 Auth state changed:', user ? `Logged in as ${user.uid}` : 'Logged out');
+      if (user) {
+        console.log('👤 Auth state changed: Logged in as', user.email, `(${user.uid})`);
+        console.log('📱 Session persisted via AsyncStorage');
+      } else {
+        console.log('👤 Auth state changed: Logged out');
+      }
       setUser(user);
       setLoading(false);
     });
 
-    return unsubscribe;
+    return () => {
+      console.log('🔐 Cleaning up auth state listener');
+      unsubscribe();
+    };
   }, []);
 
   const signIn = async (email: string, password: string) => {
@@ -40,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.log('🔐 Attempting to sign in with email:', email);
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       console.log('✅ Sign in successful:', userCredential.user.uid);
+      console.log('💾 Session will be persisted in AsyncStorage automatically');
     } catch (error: any) {
       console.error('❌ Sign in error:', {
         code: error.code,
@@ -70,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.log('🔐 Attempting to create user with email:', email);
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       console.log('✅ User created successfully:', userCredential.user.uid);
+      console.log('💾 Session will be persisted in AsyncStorage automatically');
     } catch (error: any) {
       console.error('❌ Sign up error:', {
         code: error.code,
@@ -98,16 +109,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     try {
+      console.log('🚪 Signing out user...');
       await firebaseSignOut(auth);
+      console.log('✅ Sign out successful');
     } catch (error: any) {
+      console.error('❌ Sign out error:', error);
       throw new Error(error.message);
     }
   };
 
   const getIdToken = async () => {
     if (user) {
-      return await user.getIdToken();
+      try {
+        // forceRefresh: false - uses cached token if valid, auto-refreshes if expired
+        const token = await user.getIdToken(false);
+        console.log('🎫 Got ID token (valid for ~1 hour, auto-refreshes)');
+        return token;
+      } catch (error) {
+        console.error('❌ Error getting ID token:', error);
+        return null;
+      }
     }
+    console.warn('⚠️ No user logged in, cannot get ID token');
     return null;
   };
 
