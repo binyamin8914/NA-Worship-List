@@ -4,6 +4,7 @@ Firebase and Firestore service
 import logging
 import firebase_admin
 from firebase_admin import credentials, firestore
+from google.cloud.firestore_v1 import FieldFilter
 from config import FIREBASE_SERVICE_ACCOUNT_PATH
 
 logger = logging.getLogger(__name__)

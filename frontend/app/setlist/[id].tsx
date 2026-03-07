@@ -7,6 +7,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Share,
+  Platform,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -113,13 +114,20 @@ export default function SetlistDetailScreen() {
   };
 
   const generatePDFContent = () => {
-    if (!setlist) return '';
+    if (!setlist || !setlist.blocks_with_songs) return '';
 
     const blockColors: { [key: string]: string } = {
       rapidas: '#E53E3E',
       lentas: '#3182CE',
       ofrenda: '#F6AD55',
       final: '#6B46C1',
+    };
+
+    const blockLabels: { [key: string]: string } = {
+      rapidas: 'Canciones Rápidas',
+      lentas: 'Canciones Lentas',
+      ofrenda: 'Ofrenda',
+      final: 'Canto Final',
     };
 
     // Calcular total de canciones para ajustar tamaños dinámicamente
@@ -324,19 +332,41 @@ export default function SetlistDetailScreen() {
     try {
       const html = generatePDFContent();
       
-      const { uri } = await Print.printToFileAsync({
-        html,
-        base64: false,
-      });
-      
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'application/pdf',
-          dialogTitle: `${setlist.name}.pdf`,
-          UTI: 'com.adobe.pdf',
+      // Web platform: Open in new window and use browser's print dialog
+      if (Platform.OS === 'web') {
+        const printWindow = window.open('', '_blank');
+        if (printWindow) {
+          printWindow.document.write(html);
+          printWindow.document.close();
+          
+          // Wait for content to load, then trigger print dialog
+          printWindow.onload = () => {
+            setTimeout(() => {
+              printWindow.print();
+            }, 250);
+          };
+          
+          showAlert('Éxito', 'Usa "Guardar como PDF" en el diálogo de impresión', [{ text: 'OK' }], 'checkmark-circle');
+        } else {
+          showAlert('Error', 'No se pudo abrir la ventana de impresión. Verifica que los pop-ups estén permitidos.', [{ text: 'OK' }], 'alert-circle');
+        }
+      } 
+      // Mobile platform: Use expo-print
+      else {
+        const { uri } = await Print.printToFileAsync({
+          html,
+          base64: false,
         });
-      } else {
-        showAlert('Éxito', 'PDF generado correctamente', [{ text: 'OK' }], 'checkmark-circle');
+        
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(uri, {
+            mimeType: 'application/pdf',
+            dialogTitle: `${setlist.name}.pdf`,
+            UTI: 'com.adobe.pdf',
+          });
+        } else {
+          showAlert('Éxito', 'PDF generado correctamente', [{ text: 'OK' }], 'checkmark-circle');
+        }
       }
     } catch (error: any) {
       console.error('Export error:', error);

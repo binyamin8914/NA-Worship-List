@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from dependencies import verify_firebase_token
 from models import AISuggestionRequest
 from services.firebase_service import db
+from google.cloud.firestore_v1 import FieldFilter
 from llm_wrapper import LlmChat, UserMessage
 
 logger = logging.getLogger(__name__)
@@ -25,7 +26,7 @@ async def get_ai_suggestions(
         logger.info(f"Getting AI suggestions for user {user['uid']}, theme={request.theme}, block={request.block_type}")
         
         # Fetch user's songs with complete data
-        songs_ref = db.collection('songs').where('user_id', '==', user['uid']).stream()
+        songs_ref = db.collection('songs').where(filter=FieldFilter('user_id', '==', user['uid'])).stream()
         
         songs_data = []
         songs_for_ai = []  # Simplified format for AI prompt
@@ -173,7 +174,7 @@ async def get_youtube_ai_suggestions(
         logger.info(f"Getting YouTube AI suggestions for user {user['uid']}")
         
         # Fetch user's existing songs
-        songs_ref = db.collection('songs').where('user_id', '==', user['uid']).stream()
+        songs_ref = db.collection('songs').where(filter=FieldFilter('user_id', '==', user['uid'])).stream()
         
         existing_songs = []
         for doc in songs_ref:

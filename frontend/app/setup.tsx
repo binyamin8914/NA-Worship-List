@@ -9,7 +9,7 @@ import {
   Switch,
   useColorScheme,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { QuadrangularTheme, Texts, BlockColors, getTheme } from '../constants/theme';
 import { CustomAlert, useCustomAlert } from '../components/CustomAlert';
@@ -90,6 +90,7 @@ const segmentStyles = StyleSheet.create({
 });
 
 export default function SetupScreen() {
+  const params = useLocalSearchParams();
   const [fastSongs, setFastSongs] = useState(3);
   const [slowSongs, setSlowSongs] = useState(3);
   const [offering, setOffering] = useState(false);
@@ -98,7 +99,7 @@ export default function SetupScreen() {
   const [others, setOthers] = useState(false);
   const [othersCount, setOthersCount] = useState(3);
   const [othersReason, setOthersReason] = useState('');
-  const [theme, setTheme] = useState('');
+  const [theme, setTheme] = useState((params.theme as string) || '');
   const router = useRouter();
   const { alertState, showAlert, hideAlert } = useCustomAlert();
   const colorScheme = useColorScheme();
@@ -126,6 +127,9 @@ export default function SetupScreen() {
       othersCount: others ? othersCount : 0,
       othersReason: others ? othersReason : '',
       theme,
+      // Pasar canción preseleccionada si existe
+      ...(params.preselectedSong && { preselectedSong: params.preselectedSong }),
+      ...(params.preselectedBlock && { preselectedBlock: params.preselectedBlock }),
     };
 
     console.log('✅ Configuración creada:', config);
@@ -139,12 +143,14 @@ export default function SetupScreen() {
   return (
     <ScrollView style={[styles.container, { backgroundColor: appTheme.background.primary }]} contentContainerStyle={styles.content}>
       <View style={[styles.header, { backgroundColor: appTheme.background.secondary, borderBottomColor: appTheme.background.card }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={appTheme.text.primary} />
-        </TouchableOpacity>
-        <View>
-          <Text style={[styles.title, { color: appTheme.text.primary }]}>{Texts.setup.title}</Text>
-          <Text style={[styles.subtitle, { color: appTheme.text.secondary }]}>{Texts.setup.subtitle}</Text>
+        <View style={styles.headerRow}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <Ionicons name="arrow-back" size={24} color={appTheme.text.primary} />
+          </TouchableOpacity>
+          <View style={styles.headerTextContainer}>
+            <Text style={[styles.title, { color: appTheme.text.primary }]}>{Texts.setup.title}</Text>
+            <Text style={[styles.subtitle, { color: appTheme.text.secondary }]}>{Texts.setup.subtitle}</Text>
+          </View>
         </View>
       </View>
 
@@ -325,8 +331,16 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: QuadrangularTheme.dark.background.card,
   },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   backButton: {
-    marginBottom: 8,
+    padding: 4,
+  },
+  headerTextContainer: {
+    flex: 1,
   },
   title: {
     fontSize: 24,

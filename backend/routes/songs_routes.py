@@ -19,6 +19,7 @@ from models import (
     SongMetadata
 )
 from services.firebase_service import db
+from google.cloud.firestore_v1 import FieldFilter
 from services.youtube_service import extract_video_id
 from services.cache_service import get_or_create_analysis
 from services.batch_service import process_songs_in_batches, get_import_progress
@@ -96,7 +97,7 @@ async def import_songs_batch(
     """Import multiple songs from YouTube URLs in batch with parallel processing"""
     try:
         # Pre-fetch existing URLs to avoid duplicates
-        existing_urls_query = db.collection('songs').where('user_id', '==', user['uid']).stream()
+        existing_urls_query = db.collection('songs').where(filter=FieldFilter('user_id', '==', user['uid'])).stream()
         existing_urls = set()
         for doc in existing_urls_query:
             doc_dict = doc.to_dict()
@@ -218,7 +219,7 @@ async def import_playlist_from_youtube(
                 raise HTTPException(status_code=500, detail="Error al procesar la playlist.")
         
         # Pre-fetch existing URLs
-        existing_urls_query = db.collection('songs').where('user_id', '==', user['uid']).stream()
+        existing_urls_query = db.collection('songs').where(filter=FieldFilter('user_id', '==', user['uid'])).stream()
         existing_urls = set()
         for doc in existing_urls_query:
             doc_dict = doc.to_dict()
@@ -293,7 +294,7 @@ async def get_import_progress_endpoint(user: Dict[str, Any] = Depends(verify_fir
 async def get_user_songs(user: Dict[str, Any] = Depends(verify_firebase_token)):
     """Get all songs for the authenticated user"""
     try:
-        songs_ref = db.collection('songs').where('user_id', '==', user['uid'])
+        songs_ref = db.collection('songs').where(filter=FieldFilter('user_id', '==', user['uid']))
         songs = [doc.to_dict() for doc in songs_ref.stream()]
         return {"songs": songs}
     except Exception as e:
@@ -421,7 +422,7 @@ async def search_songs_by_theme(
 ):
     """Search songs by theological theme using semantic similarity"""
     try:
-        songs_ref = db.collection('songs').where('user_id', '==', user['uid'])
+        songs_ref = db.collection('songs').where(filter=FieldFilter('user_id', '==', user['uid']))
         songs = [doc.to_dict() for doc in songs_ref.stream()]
         
         if not songs:
@@ -452,7 +453,7 @@ async def search_songs_by_theme(
 async def search_songs_by_text(q: str, user: Dict[str, Any] = Depends(verify_firebase_token)):
     """Search songs by name, artist, or tags (text-based search)"""
     try:
-        songs_ref = db.collection('songs').where('user_id', '==', user['uid'])
+        songs_ref = db.collection('songs').where(filter=FieldFilter('user_id', '==', user['uid']))
         songs = [doc.to_dict() for doc in songs_ref.stream()]
         
         if not songs or not q:
@@ -493,7 +494,7 @@ async def suggest_similar_songs(song_id: str, user: Dict[str, Any] = Depends(ver
         
         ref_song = ref_song_doc.to_dict()
         
-        songs_ref = db.collection('songs').where('user_id', '==', user['uid'])
+        songs_ref = db.collection('songs').where(filter=FieldFilter('user_id', '==', user['uid']))
         all_songs = [doc.to_dict() for doc in songs_ref.stream()]
         
         all_songs = [s for s in all_songs if s.get('id') != song_id]

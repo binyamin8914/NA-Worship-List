@@ -36,7 +36,7 @@ class YouTubeImportRequest(BaseModel):
 
 class YouTubePlaylistImportRequest(BaseModel):
     playlist_url: str
-    max_songs: Optional[int] = 50  # Limit to avoid too many imports
+    max_songs: Optional[int] = 200  # Limit to avoid too many imports
 
 
 class PlaylistLinkRequest(BaseModel):

@@ -6,6 +6,7 @@ from typing import Optional, Dict, Any, List
 from datetime import datetime
 
 from firebase_admin import firestore
+from google.cloud.firestore_v1 import FieldFilter
 from services.firebase_service import db
 from services.youtube_service import extract_video_id, fetch_youtube_metadata, fetch_youtube_captions
 from services.ai_service import analyze_song_with_ai, generate_embedding
@@ -31,7 +32,7 @@ async def get_shared_analysis(video_id: str, youtube_url: str) -> Optional[Dict[
     """
     try:
         # Query shared_analyses collection by video_id first (most reliable)
-        docs = db.collection('shared_analyses').where('video_id', '==', video_id).limit(1).stream()
+        docs = db.collection('shared_analyses').where(filter=FieldFilter('video_id', '==', video_id)).limit(1).stream()
         
         for doc in docs:
             data = doc.to_dict()
@@ -46,7 +47,7 @@ async def get_shared_analysis(video_id: str, youtube_url: str) -> Optional[Dict[
             return data
         
         # Fallback: try matching by youtube_url (legacy data)
-        fallback_docs = db.collection('shared_analyses').where('youtube_url', '==', youtube_url).limit(1).stream()
+        fallback_docs = db.collection('shared_analyses').where(filter=FieldFilter('youtube_url', '==', youtube_url)).limit(1).stream()
         for doc in fallback_docs:
             data = doc.to_dict()
             logger.info(f"✅ Found cached analysis by URL for {youtube_url} (used {data.get('usage_count', 0)} times)")
@@ -129,7 +130,7 @@ async def get_analysis_from_songs_cache(video_id: str, youtube_url: str) -> Opti
     """
     try:
         queries = [
-            db.collection('songs').where('metadata.youtube_url', '==', youtube_url).limit(1),
+            db.collection('songs').where(filter=FieldFilter('metadata.youtube_url', '==', youtube_url)).limit(1),
         ]
 
         for query in queries:

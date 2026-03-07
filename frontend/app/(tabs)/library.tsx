@@ -863,6 +863,9 @@ export default function LibraryScreen() {
       <Text style={styles.tabDescription}>
         Importa todas las canciones de una playlist de YouTube
       </Text>
+      <Text style={[styles.helpText, { marginBottom: 12, marginTop: 4 }]}>
+        ℹ️ Puedes importar hasta 200 canciones por playlist
+      </Text>
       <View style={styles.inputContainer}>
         <Ionicons name="list" size={20} color="#ff0000" style={styles.inputIcon} />
         <TextInput
@@ -1120,10 +1123,11 @@ export default function LibraryScreen() {
         <Ionicons name="search" size={20} color={QuadrangularTheme.text.secondary} style={styles.searchIcon} />
         <TextInput
           style={styles.searchBar}
-          placeholder="Buscar por nombre, artista o etiquetas..."
+          placeholder="Buscar por nombre, artista, etiquetas o descripción..."
           placeholderTextColor={QuadrangularTheme.text.disabled}
           value={searchQuery}
           onChangeText={handleSearch}
+          returnKeyType="search"
         />
         {searching && <ActivityIndicator size="small" color={QuadrangularTheme.purple} />}
         {searchQuery.length > 0 && !searching && (

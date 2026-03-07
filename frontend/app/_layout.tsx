@@ -55,6 +55,12 @@ export default function RootLayout() {
             headerShown: false 
           }} 
         />
+        <Stack.Screen 
+          name="setlist/[id]" 
+          options={{ 
+            headerShown: false 
+          }} 
+        />
       </Stack>
     </AuthProvider>
   );

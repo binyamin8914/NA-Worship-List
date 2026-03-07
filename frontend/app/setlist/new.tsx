@@ -58,6 +58,9 @@ export default function SetlistScreen() {
     blockType: string;
     songIndex?: number;
   } | null>(null);
+  
+  // Track if preselected song was added
+  const [preselectedSongAdded, setPreselectedSongAdded] = useState(false);
 
   useEffect(() => {
     initializeBlocks();
@@ -379,6 +382,52 @@ export default function SetlistScreen() {
       return () => clearTimeout(handler);
     }
   }, [searchQuery, showSuggestions, librarySongs]);
+
+  // Add preselected song if coming from library "Crear Lista" button
+  useEffect(() => {
+    const addPreselectedSong = async () => {
+      if (preselectedSongAdded || !params.preselectedSong || !params.preselectedBlock || blocks.length === 0) {
+        return;
+      }
+
+      try {
+        // Load song from backend
+        const token = await getIdToken();
+        if (token) {
+          apiClient.setToken(token);
+          const response = await apiClient.getSongs();
+          
+          // Find the preselected song
+          const song = response.songs.find(s => s.id === params.preselectedSong);
+          if (song) {
+            const blockType = params.preselectedBlock as string;
+            const setlistSong: SetlistSong = {
+              ...song,
+              customKey: null,
+            };
+
+            const updatedBlocks = blocks.map((block) => {
+              if (block.type === blockType && block.songs.length < block.maxSongs) {
+                return {
+                  ...block,
+                  songs: [...block.songs, setlistSong],
+                };
+              }
+              return block;
+            });
+
+            setBlocks(updatedBlocks);
+            setPreselectedSongAdded(true);
+            console.log('✅ Canción preseleccionada agregada al bloque', blockType);
+          }
+        }
+      } catch (error) {
+        console.error('Error agregando canción preseleccionada:', error);
+      }
+    };
+
+    addPreselectedSong();
+  }, [blocks, params.preselectedSong, params.preselectedBlock, preselectedSongAdded]);
 
   const handleSelectSong = (song: Song) => {
     if (!currentBlock) return;

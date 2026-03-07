@@ -46,7 +46,7 @@ export async function httpRequest<T = any>(
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 60000); // 60s timeout
+    const timeoutId = setTimeout(() => controller.abort(), 1200000); // 20 min timeout for large playlist imports
     
     const response = await fetch(fullUrl, {
       ...options,

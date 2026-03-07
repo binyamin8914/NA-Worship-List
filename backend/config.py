@@ -15,7 +15,8 @@ load_dotenv(ROOT_DIR / '.env')
 
 # Parallel processing settings (optimized for Gemini Free tier: 15 RPM)
 BATCH_SIZE = 3  # Process 3 songs simultaneously per batch
-DELAY_BETWEEN_BATCHES = 5  # 5 seconds between batches (~9 RPM = 60% of limit)
+DELAY_BETWEEN_BATCHES = 8  # 8 seconds between batches (~13 RPM = 87% of limit, safer margin)
+MAX_PLAYLIST_SONGS = 200  # Maximum songs to import from a playlist
 
 # ============================================================================
 # YOUTUBE OAUTH CONFIGURATION

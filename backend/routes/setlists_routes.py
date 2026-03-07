@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from dependencies import verify_firebase_token
 from models import SaveSetlistRequest
 from services.firebase_service import db
+from google.cloud.firestore_v1 import FieldFilter
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/setlists", tags=["Setlists"])
@@ -100,7 +101,7 @@ async def get_setlists(user: Dict[str, Any] = Depends(verify_firebase_token)):
     try:
         logger.info(f"Fetching setlists for user {user['uid']}")
         
-        setlists_ref = db.collection('setlists').where('user_id', '==', user['uid']).stream()
+        setlists_ref = db.collection('setlists').where(filter=FieldFilter('user_id', '==', user['uid'])).stream()
         
         setlists = []
         for doc in setlists_ref:
@@ -257,7 +258,7 @@ async def delete_setlist(
 async def get_templates(user: Dict[str, Any] = Depends(verify_firebase_token)):
     """Get all setlist templates for the user"""
     try:
-        templates_ref = db.collection('setlist_templates').where('user_id', '==', user['uid']).stream()
+        templates_ref = db.collection('setlist_templates').where(filter=FieldFilter('user_id', '==', user['uid'])).stream()
         
         templates = []
         for doc in templates_ref:

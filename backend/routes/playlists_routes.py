@@ -11,9 +11,10 @@ import yt_dlp
 from dependencies import verify_firebase_token
 from models import PlaylistLinkRequest, LinkedPlaylist
 from services.firebase_service import db
+from google.cloud.firestore_v1 import FieldFilter
 from services.youtube_service import fetch_playlist_with_oauth, get_youtube_service
-from services.batch_service import process_songs_in_batches
-from config import BATCH_SIZE
+from services.batch_service import process_songs_in_batches, get_import_progress
+from config import BATCH_SIZE, MAX_PLAYLIST_SONGS
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/playlists", tags=["Playlists"])
@@ -41,7 +42,7 @@ async def link_playlist(
         # Try OAuth first
         try:
             logger.info(f"Attempting to access playlist {playlist_id} with OAuth...")
-            playlist_videos = await fetch_playlist_with_oauth(request.playlist_url, user['uid'], max_songs=50)
+            playlist_videos = await fetch_playlist_with_oauth(request.playlist_url, user['uid'], max_songs=MAX_PLAYLIST_SONGS)
             if playlist_videos:
                 youtube = await get_youtube_service(user['uid'])
                 playlist_response = youtube.playlists().list(part='snippet', id=playlist_id).execute()
@@ -57,7 +58,7 @@ async def link_playlist(
         
         # If OAuth failed, try yt-dlp
         if not playlist_videos:
-            ydl_opts = {'quiet': True, 'no_warnings': True, 'extract_flat': True, 'playlistend': 50}
+            ydl_opts = {'quiet': True, 'no_warnings': True, 'extract_flat': True, 'playlistend': MAX_PLAYLIST_SONGS}
             
             try:
                 with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -84,7 +85,7 @@ async def link_playlist(
                     raise HTTPException(status_code=400, detail=f"Error al acceder a la playlist.")
         
         # Pre-fetch existing URLs
-        existing_urls_query = db.collection('songs').where('user_id', '==', user['uid']).stream()
+        existing_urls_query = db.collection('songs').where(filter=FieldFilter('user_id', '==', user['uid'])).stream()
         existing_urls = set()
         for doc in existing_urls_query:
             doc_dict = doc.to_dict()
@@ -95,7 +96,7 @@ async def link_playlist(
         
         logger.info(f"🚀 Starting playlist import of {len(video_urls)} songs...")
         
-        results = await process_songs_in_batches(video_urls, user['uid'], existing_urls, update_progress=False)
+        results = await process_songs_in_batches(video_urls, user['uid'], existing_urls, update_progress=True)
         
         imported_songs = results['imported_songs']
         failed_songs_from_batch = results['failed_songs']
@@ -120,7 +121,7 @@ async def link_playlist(
         
         # If linking, save playlist reference
         if request.link_playlist:
-            existing_link = db.collection('linked_playlists').where('user_id', '==', user['uid']).limit(1).stream()
+            existing_link = db.collection('linked_playlists').where(filter=FieldFilter('user_id', '==', user['uid'])).limit(1).stream()
             existing_doc = None
             for doc in existing_link:
                 existing_doc = doc
@@ -180,7 +181,7 @@ async def link_playlist(
 async def get_linked_playlist(user: Dict[str, Any] = Depends(verify_firebase_token)):
     """Get user's linked playlist if any"""
     try:
-        linked_ref = db.collection('linked_playlists').where('user_id', '==', user['uid']).limit(1).stream()
+        linked_ref = db.collection('linked_playlists').where(filter=FieldFilter('user_id', '==', user['uid'])).limit(1).stream()
         for doc in linked_ref:
             return {"linked_playlist": doc.to_dict()}
         return {"linked_playlist": None}
@@ -193,7 +194,7 @@ async def get_linked_playlist(user: Dict[str, Any] = Depends(verify_firebase_tok
 async def unlink_playlist(user: Dict[str, Any] = Depends(verify_firebase_token)):
     """Unlink the user's linked playlist"""
     try:
-        linked_ref = db.collection('linked_playlists').where('user_id', '==', user['uid']).limit(1).stream()
+        linked_ref = db.collection('linked_playlists').where(filter=FieldFilter('user_id', '==', user['uid'])).limit(1).stream()
         for doc in linked_ref:
             doc.reference.delete()
             return {"success": True, "message": "Playlist desvinculada exitosamente"}
@@ -207,7 +208,7 @@ async def unlink_playlist(user: Dict[str, Any] = Depends(verify_firebase_token))
 async def check_playlist_sync(user: Dict[str, Any] = Depends(verify_firebase_token)):
     """Check if linked playlist has new songs"""
     try:
-        linked_ref = db.collection('linked_playlists').where('user_id', '==', user['uid']).limit(1).stream()
+        linked_ref = db.collection('linked_playlists').where(filter=FieldFilter('user_id', '==', user['uid'])).limit(1).stream()
         linked_playlist = None
         for doc in linked_ref:
             linked_playlist = doc.to_dict()
@@ -216,8 +217,8 @@ async def check_playlist_sync(user: Dict[str, Any] = Depends(verify_firebase_tok
         if not linked_playlist:
             return {"has_updates": False, "new_songs": []}
         
-        # Get all videos from playlist
-        ydl_opts = {'quiet': True, 'no_warnings': True, 'extract_flat': True}
+        # Get all videos from playlist (up to MAX_PLAYLIST_SONGS)
+        ydl_opts = {'quiet': True, 'no_warnings': True, 'extract_flat': True, 'playlistend': MAX_PLAYLIST_SONGS}
         
         playlist_videos = []
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -225,15 +226,23 @@ async def check_playlist_sync(user: Dict[str, Any] = Depends(verify_firebase_tok
             if playlist_info and 'entries' in playlist_info:
                 for entry in playlist_info['entries']:
                     if entry and entry.get('id'):
+                        video_url = f"https://www.youtube.com/watch?v={entry.get('id')}"
                         playlist_videos.append({
                             'id': entry.get('id'),
                             'title': entry.get('title'),
-                            'url': f"https://www.youtube.com/watch?v={entry.get('id')}"
+                            'url': video_url
                         })
         
-        songs_ref = db.collection('songs').where('user_id', '==', user['uid']).stream()
-        existing_urls = {doc.to_dict()['metadata']['youtube_url'] for doc in songs_ref if 'metadata' in doc.to_dict() and 'youtube_url' in doc.to_dict()['metadata']}
+        # Build set of existing URLs (optimized query)
+        # Only fetch youtube_url field to reduce data transfer
+        songs_ref = db.collection('songs').where(filter=FieldFilter('user_id', '==', user['uid'])).stream()
+        existing_urls = set()
+        for doc in songs_ref:
+            doc_dict = doc.to_dict()
+            if 'metadata' in doc_dict and 'youtube_url' in doc_dict['metadata']:
+                existing_urls.add(doc_dict['metadata']['youtube_url'])
         
+        # Find new songs (songs in playlist but not in user's library)
         new_songs = [video for video in playlist_videos if video['url'] not in existing_urls]
         
         return {
@@ -244,4 +253,14 @@ async def check_playlist_sync(user: Dict[str, Any] = Depends(verify_firebase_tok
         
     except Exception as e:
         logger.error(f"Check sync failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/import-progress")
+async def get_playlist_import_progress(user: Dict[str, Any] = Depends(verify_firebase_token)):
+    """Get the current playlist import progress for the authenticated user"""
+    try:
+        return get_import_progress(user['uid'])
+    except Exception as e:
+        logger.error(f"Error getting import progress: {e}")
         raise HTTPException(status_code=500, detail=str(e))

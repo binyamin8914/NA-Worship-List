@@ -47,6 +47,7 @@
     },
     "extra": {
       "router": {},
+      "apiUrl": "https://worshiplist.onrender.com/api",
       "eas": {
         "projectId": "c7960cd9-ba1e-4644-86f4-22464eb8603e"
       }

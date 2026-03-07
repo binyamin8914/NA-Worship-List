@@ -69,23 +69,15 @@ export async function getSetlists(token: string): Promise<{ setlists: Setlist[] 
 
 /**
  * Get detailed information for a specific setlist
+ * Note: Detail view requires server connection (doesn't use offline cache)
  */
 export async function getSetlistDetail(setlistId: string, token: string): Promise<{ setlist: Setlist }> {
-  try {
-    return await httpRequest<{ setlist: Setlist }>(`/setlists/${setlistId}`, {
-      method: 'GET',
-    }, token);
-  } catch (error: any) {
-    console.warn('Failed to fetch setlist detail from server, checking offline cache...');
-    const setlist = await OfflineSync.getCachedSetlistById(setlistId);
-    
-    if (setlist) {
-      console.log(`✅ Retrieved setlist from offline cache`);
-      return { setlist: setlist as any };
-    }
-    
-    throw error;
-  }
+  // Setlist detail requires full song data with blocks_with_songs
+  // Offline cache only has blocks with song IDs, not full song metadata
+  // So we don't fallback to cache - require server connection
+  return await httpRequest<{ setlist: Setlist }>(`/setlists/${setlistId}`, {
+    method: 'GET',
+  }, token);
 }
 
 /**

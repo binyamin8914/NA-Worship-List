@@ -94,9 +94,9 @@ async def get_youtube_service(user_id: str):
 
 
 async def fetch_playlist_with_oauth(
-    playlist_url: str, 
-    user_id: str, 
-    max_songs: int = 50
+    playlist_url: str,
+    user_id: str,
+    max_songs: int = 200
 ) -> List[Dict[str, Any]]:
     """Fetch playlist videos using OAuth (for private playlists)"""
     try:

@@ -27,7 +27,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         <Ionicons name="search" size={20} color={QuadrangularTheme.text.secondary} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Buscar por nombre, artista o descripción..."
+          placeholder="Buscar por nombre, artista, etiquetas o descripción..."
           placeholderTextColor={QuadrangularTheme.text.disabled}
           value={searchQuery}
           onChangeText={onSearchQueryChange}
