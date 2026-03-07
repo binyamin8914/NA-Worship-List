@@ -95,8 +95,8 @@ export const LibraryTab: React.FC<LibraryTabProps> = ({
 
   return (
     <View style={styles.tabContentContainer}>
-      {/* Mood Filter Switch - Only show for fast/slow blocks */}
-      {(currentBlock?.type === 'rapidas' || currentBlock?.type === 'lentas') && (
+      {/* Mood Filter Switch - Ahora disponible para TODOS los bloques */}
+      {currentBlock && (
         <MoodFilters
           moodFilter={moodFilter}
           onMoodFilterChange={onMoodFilterChange}

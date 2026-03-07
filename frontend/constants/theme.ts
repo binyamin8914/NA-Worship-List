@@ -60,12 +60,14 @@ export const getTheme = (isDark: boolean) => ({
   text: isDark ? QuadrangularTheme.dark.text : QuadrangularTheme.light.text,
 });
 
-// Mapeo de bloques a colores
+// Mapeo de bloques a colores (Código Maestro)
 export const BlockColors = {
-  rapidas: QuadrangularTheme.red, // Canciones rápidas - Rojo (Jesucristo Salvador)
-  lentas: QuadrangularTheme.blue, // Canciones lentas - Azul (Jesucristo Sanador)
-  ofrenda: QuadrangularTheme.yellow, // Ofrenda - Amarillo (Jesucristo Bautizador)
-  final: QuadrangularTheme.purple, // Final - Morado (Jesucristo Rey)
+  rapidas: QuadrangularTheme.red,     // Canciones rápidas - Rojo (Jesucristo Salvador)
+  lentas: QuadrangularTheme.blue,     // Canciones lentas - Azul (Jesucristo Sanador)
+  postPreaching: QuadrangularTheme.blue, // Post Predicación - Azul (Jesucristo Sanador)
+  ofrenda: QuadrangularTheme.yellow,  // Ofrenda - Amarillo (Jesucristo Bautizador)
+  final: QuadrangularTheme.purple,    // Final - Morado (Jesucristo Rey)
+  others: QuadrangularTheme.yellow,   // Otros (camaleónico, color por defecto)
 };
 
 export const Texts = {
@@ -103,10 +105,12 @@ export const Texts = {
   
   // Bloques
   blocks: {
-    rapidas: 'RÁPIDAS',
-    ofrenda: 'OFRENDA',
-    lentas: 'LENTAS',
-    final: 'FINAL',
+    rapidas: 'Canciones Rápidas',
+    lentas: 'Canciones Lentas',
+    postPreaching: 'Post Predicación',
+    ofrenda: 'Ofrenda',
+    final: 'Canto Final',
+    others: 'Otros (Especial)',
   },
   
   // Sugerencias

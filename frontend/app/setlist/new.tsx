@@ -6,7 +6,9 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
+  Modal,
 } from 'react-native';
+import DraggableFlatList, { RenderItemParams } from 'react-native-draggable-flatlist';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
@@ -62,9 +64,67 @@ export default function SetlistScreen() {
   // Track if preselected song was added
   const [preselectedSongAdded, setPreselectedSongAdded] = useState(false);
 
+  // Intersection dialog state for drag & drop
+  const [showIntersectionDialog, setShowIntersectionDialog] = useState(false);
+  const [intersectionData, setIntersectionData] = useState<{
+    draggedBlock: SetlistBlock;
+    prevBlock: SetlistBlock | null;
+    nextBlock: SetlistBlock | null;
+    newBlocks: SetlistBlock[];
+    draggedIndex: number;
+  } | null>(null);
+
   useEffect(() => {
     initializeBlocks();
   }, []);
+
+  /**
+   * Lógica Camaleónica: Determina el color del bloque "Otros" según su posición
+   * - Rojo: Si está cerca de "Rápidas"
+   * - Azul: Si está cerca de "Lentas" o "Post Predicación"  
+   * - Amarillo: Si está cerca de "Ofrenda" (o por defecto si está solo al final)
+   * - Morado: Si está cerca de "Final"
+   */
+  const getChameleonicColor = (blocks: SetlistBlock[], othersIndex: number): string => {
+    // Si es el único bloque o está aislado, usar amarillo por defecto
+    if (blocks.length === 1) return QuadrangularTheme.yellow;
+    
+    const prevBlock = othersIndex > 0 ? blocks[othersIndex - 1] : null;
+    const nextBlock = othersIndex < blocks.length - 1 ? blocks[othersIndex + 1] : null;
+    
+    // Prioridad 1: Verificar bloques adyacentes
+    if (prevBlock?.type === 'rapidas' || nextBlock?.type === 'rapidas') {
+      return QuadrangularTheme.red; // Rojo
+    }
+    if (prevBlock?.type === 'final' || nextBlock?.type === 'final') {
+      return QuadrangularTheme.purple; // Morado
+    }
+    if (prevBlock?.type === 'lentas' || nextBlock?.type === 'lentas' || 
+        prevBlock?.type === 'postPreaching' || nextBlock?.type === 'postPreaching') {
+      return QuadrangularTheme.blue; // Azul
+    }
+    if (prevBlock?.type === 'ofrenda' || nextBlock?.type === 'ofrenda') {
+      return QuadrangularTheme.yellow; // Amarillo
+    }
+    
+    // Por defecto: Amarillo (si está al final o aislado)
+    return QuadrangularTheme.yellow;
+  };
+
+  /**
+   * Actualiza el color del bloque "Otros" según su posición actual
+   */
+  const updateChameleonicColors = (blocksArray: SetlistBlock[]): SetlistBlock[] => {
+    return blocksArray.map((block, index) => {
+      if (block.type === 'others') {
+        return {
+          ...block,
+          color: getChameleonicColor(blocksArray, index),
+        };
+      }
+      return block;
+    });
+  };
 
   const initializeBlocks = () => {
     const newBlocks: SetlistBlock[] = [];
@@ -80,17 +140,6 @@ export default function SetlistScreen() {
       });
     }
 
-    if (params.offering && parseInt(params.offering as string) > 0) {
-      newBlocks.push({
-        type: 'ofrenda',
-        title: Texts.blocks.ofrenda,
-        color: BlockColors.ofrenda,
-        songs: [],
-        maxSongs: 1,
-        blockKey: null,
-      });
-    }
-
     if (params.slowSongs) {
       newBlocks.push({
         type: 'lentas',
@@ -102,11 +151,22 @@ export default function SetlistScreen() {
       });
     }
 
+    if (params.offering && parseInt(params.offering as string) > 0) {
+      newBlocks.push({
+        type: 'ofrenda',
+        title: Texts.blocks.ofrenda,
+        color: BlockColors.ofrenda,
+        songs: [],
+        maxSongs: 1,
+        blockKey: null,
+      });
+    }
+
     if (params.postPreaching === 'true') {
       newBlocks.push({
         type: 'postPreaching',
-        title: 'Post Predicación',
-        color: QuadrangularTheme.blue,
+        title: Texts.blocks.postPreaching,
+        color: BlockColors.postPreaching,
         songs: [],
         maxSongs: 2,
         blockKey: null,
@@ -124,21 +184,103 @@ export default function SetlistScreen() {
       });
     }
 
+    // "Otros" siempre al FINAL para que el usuario tenga contexto de todos los bloques
     if (params.others === 'true') {
-      const othersTitle = params.othersReason ? `Otros (${params.othersReason})` : 'Otros';
+      const othersTitle = params.othersReason ? `Otros (${params.othersReason})` : 'Otros (Especial)';
       const othersCount = parseInt(params.othersCount as string) || 3;
       newBlocks.push({
         type: 'others',
         title: othersTitle,
-        color: QuadrangularTheme.yellow,
+        color: QuadrangularTheme.yellow, // Color temporal, se actualizar\u00e1 con l\u00f3gica camale\u00f3nica
         songs: [],
         maxSongs: othersCount,
         blockKey: null,
       });
     }
 
-    setBlocks(newBlocks);
+    // Aplicar l\u00f3gica camale\u00f3nica a bloques "Otros"
+    const blocksWithChameleonicColors = updateChameleonicColors(newBlocks);
+
+    setBlocks(blocksWithChameleonicColors);
     setLoading(false);
+  };
+
+  /**
+   * Renderiza cada bloque en el DraggableFlatList
+   */
+  const renderBlockItem = ({ item, drag, isActive }: RenderItemParams<SetlistBlock>) => (
+    <TouchableOpacity onLongPress={drag} disabled={isActive} activeOpacity={1}>
+      <SetlistBlockComponent
+        block={item}
+        onAddSong={handleAddSong}
+        onRemoveSong={handleRemoveSong}
+        onOpenBlockKeySelector={openBlockKeySelector}
+        onOpenSongKeySelector={openSongKeySelector}
+        onReorderSongs={handleReorderSongs}
+      />
+    </TouchableOpacity>
+  );
+
+  /**
+   * Maneja el drag & drop de bloques con detección de intersección
+   */
+  const handleDragEnd = ({ data, from, to }: { data: SetlistBlock[], from: number, to: number }) => {
+    // Si no hubo movimiento, no hacer nada
+    if (from === to) {
+      return;
+    }
+
+    // Si el bloque fue soltado entre dos bloques (diferencia > 1), mostrar diálogo de intersección
+    const draggedBlock = data[to];
+    const prevBlock = to > 0 ? data[to - 1] : null;
+    const nextBlock = to < data.length - 1 ? data[to + 1] : null;
+
+    // Solo mostrar diálogo si hay bloques adyacentes (no en los extremos)
+    if (prevBlock && nextBlock) {
+      setIntersectionData({
+        draggedBlock,
+        prevBlock,
+        nextBlock,
+        newBlocks: data,
+        draggedIndex: to,
+      });
+      setShowIntersectionDialog(true);
+    } else {
+      // Si está en un extremo, aplicar el reorden directamente
+      const blocksWithChameleonicColors = updateChameleonicColors(data);
+      setBlocks(blocksWithChameleonicColors);
+    }
+  };
+
+  /**
+   * Maneja la selección en el diálogo de intersección
+   */
+  const handleIntersectionChoice = (choice: 'before' | 'after') => {
+    if (!intersectionData) return;
+
+    const { draggedBlock, prevBlock, nextBlock, newBlocks, draggedIndex } = intersectionData;
+
+    // Actualizar el color del bloque según la elección
+    let newColor = draggedBlock.color;
+    if (choice === 'before' && nextBlock) {
+      // "Antes de X" hereda el color de X (nextBlock)
+      newColor = nextBlock.color;
+    } else if (choice === 'after' && prevBlock) {
+      // "Después de Y" hereda el color de Y (prevBlock)
+      newColor = prevBlock.color;
+    }
+
+    // Actualizar el bloque con el nuevo color
+    const updatedBlocks = [...newBlocks];
+    updatedBlocks[draggedIndex] = { ...draggedBlock, color: newColor };
+
+    // Cerrar el diálogo
+    setShowIntersectionDialog(false);
+    setIntersectionData(null);
+
+    // Aplicar la lógica camaleónica al resto de los bloques
+    const blocksWithChameleonicColors = updateChameleonicColors(updatedBlocks);
+    setBlocks(blocksWithChameleonicColors);
   };
 
   const handleAddSong = async (block: SetlistBlock) => {
@@ -147,13 +289,16 @@ export default function SetlistScreen() {
     setSearchQuery('');
     setSelectedTags([]);
     
-    // Inicializar mood filter según el tipo de bloque
+    // Inicializar mood filter seg\u00fan el tipo de bloque (TODOS los bloques tienen filtro ahora)
     if (block.type === 'rapidas') {
       setMoodFilter('Fast/High-Energy');
-    } else if (block.type === 'lentas') {
+    } else if (block.type === 'lentas' || block.type === 'postPreaching') {
       setMoodFilter('Slow/Intimate');
+    } else if (block.type === 'ofrenda' || block.type === 'final' || block.type === 'others') {
+      // Bloques especiales: sin filtro por defecto, pero switch disponible
+      setMoodFilter('');
     } else {
-      setMoodFilter(''); // Sin filtro para otros bloques
+      setMoodFilter('');
     }
     
     loadLibrarySongs(block);
@@ -472,6 +617,22 @@ export default function SetlistScreen() {
   const handleSelectSong = (song: Song) => {
     if (!currentBlock) return;
 
+    // Automatizaci\u00f3n de BPM: Verificar compatibilidad entre mood de canci\u00f3n y tipo de bloque
+    const songMood = song.metadata?.mood;
+    const songBpm = song.metadata?.bpm || 0;
+    
+    let shouldWarn = false;
+    let warningMessage = '';
+    
+    // Verificar incompatibilidad mood vs tipo de bloque
+    if (currentBlock.type === 'rapidas' && songMood === 'Slow/Intimate') {
+      shouldWarn = true;
+      warningMessage = `\u26a0\ufe0f Esta canci\u00f3n es lenta (${songBpm} BPM) pero la est\u00e1s agregando al bloque de R\u00e1pidas.\n\nSe agregar\u00e1 de todos modos, pero considera que puede romper el flujo energ\u00e9tico del servicio.`;
+    } else if ((currentBlock.type === 'lentas' || currentBlock.type === 'postPreaching') && songMood === 'Fast/High-Energy') {
+      shouldWarn = true;
+      warningMessage = `\u26a0\ufe0f Esta canci\u00f3n es r\u00e1pida (${songBpm} BPM) pero la est\u00e1s agregando al bloque de Lentas${currentBlock.type === 'postPreaching' ? '/Post Predicaci\u00f3n' : ''}.\n\nSe agregar\u00e1 de todos modos, pero considera que puede romper el flujo contemplativo del servicio.`;
+    }
+
     const setlistSong: SetlistSong = {
       ...song,
       customKey: null,
@@ -493,6 +654,13 @@ export default function SetlistScreen() {
     setSearchQuery('');
     setSelectedTags([]);
     setSuggestedTags([]);
+    
+    // Mostrar advertencia si hay incompatibilidad
+    if (shouldWarn) {
+      setTimeout(() => {
+        showAlert('Advertencia de BPM', warningMessage, [{ text: 'Entendido' }], 'alert-circle');
+      }, 300); // Delay para que se cierre el modal de sugerencias primero
+    }
   };
 
   const handleRemoveSong = (blockType: string, songIndex: number) => {
@@ -501,6 +669,23 @@ export default function SetlistScreen() {
         return {
           ...block,
           songs: block.songs.filter((_, index) => index !== songIndex),
+        };
+      }
+      return block;
+    });
+
+    setBlocks(updatedBlocks);
+  };
+
+  /**
+   * Maneja el reordenamiento de canciones dentro de un bloque
+   */
+  const handleReorderSongs = (blockType: string, reorderedSongs: SetlistSong[]) => {
+    const updatedBlocks = blocks.map((block) => {
+      if (block.type === blockType) {
+        return {
+          ...block,
+          songs: reorderedSongs,
         };
       }
       return block;
@@ -581,6 +766,7 @@ export default function SetlistScreen() {
           theme: params.theme as string || '',
           blocks: blocks.map((b) => ({
             type: b.type,
+            title: b.title,  // Incluir título personalizado (ej: "Otros (Bautismos)")
             blockKey: b.blockKey || null,
             songs: b.songs.map((s) => ({
               id: s.id,
@@ -645,30 +831,26 @@ export default function SetlistScreen() {
         )}
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {blocks.map((block) => (
-          <SetlistBlockComponent
-            key={block.type}
-            block={block}
-            onAddSong={handleAddSong}
-            onRemoveSong={handleRemoveSong}
-            onOpenBlockKeySelector={openBlockKeySelector}
-            onOpenSongKeySelector={openSongKeySelector}
-          />
-        ))}
-        
-        {getTotalSongs() > 0 && (
-          <TouchableOpacity
-            style={styles.saveListButton}
-            onPress={handleSaveList}
-          >
-            <Ionicons name="save" size={20} color="#fff" />
-            <Text style={styles.saveListButtonText}>
-              {isListComplete() ? 'Guardar Lista Completa' : 'Guardar Lista'}
-            </Text>
-          </TouchableOpacity>
-        )}
-      </ScrollView>
+      <DraggableFlatList
+        data={blocks}
+        onDragEnd={handleDragEnd}
+        keyExtractor={(item) => item.type}
+        renderItem={renderBlockItem}
+        contentContainerStyle={styles.scrollContent}
+        ListFooterComponent={
+          getTotalSongs() > 0 ? (
+            <TouchableOpacity
+              style={styles.saveListButton}
+              onPress={handleSaveList}
+            >
+              <Ionicons name="save" size={20} color="#fff" />
+              <Text style={styles.saveListButtonText}>
+                {isListComplete() ? 'Guardar Lista Completa' : 'Guardar Lista'}
+              </Text>
+            </TouchableOpacity>
+          ) : null
+        }
+      />
 
       <SuggestionsModal
         visible={showSuggestions}
@@ -728,6 +910,59 @@ export default function SetlistScreen() {
         icon={alertState.icon}
         onDismiss={hideAlert}
       />
+
+      {/* Intersection Dialog Modal */}
+      <Modal
+        visible={showIntersectionDialog && intersectionData !== null}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => {
+          setShowIntersectionDialog(false);
+          setIntersectionData(null);
+        }}
+      >
+        <View style={styles.intersectionModalOverlay}>
+          <View style={styles.intersectionModalContent}>
+            <Text style={styles.intersectionModalTitle}>
+              ¿Dónde deseas colocar "{intersectionData?.draggedBlock.title}"?
+            </Text>
+            
+            <TouchableOpacity
+              style={[
+                styles.intersectionButton,
+                { borderColor: intersectionData?.nextBlock?.color || QuadrangularTheme.purple }
+              ]}
+              onPress={() => handleIntersectionChoice('before')}
+            >
+              <Text style={styles.intersectionButtonText}>
+                Antes de "{intersectionData?.nextBlock?.title}"
+              </Text>
+              <Text style={styles.intersectionButtonSubtext}>
+                (Heredará color {intersectionData?.nextBlock?.color === QuadrangularTheme.red ? 'Rojo' : 
+                  intersectionData?.nextBlock?.color === QuadrangularTheme.blue ? 'Azul' : 
+                  intersectionData?.nextBlock?.color === QuadrangularTheme.yellow ? 'Amarillo' : 'Morado'})
+              </Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity
+              style={[
+                styles.intersectionButton,
+                { borderColor: intersectionData?.prevBlock?.color || QuadrangularTheme.purple }
+              ]}
+              onPress={() => handleIntersectionChoice('after')}
+            >
+              <Text style={styles.intersectionButtonText}>
+                Después de "{intersectionData?.prevBlock?.title}"
+              </Text>
+              <Text style={styles.intersectionButtonSubtext}>
+                (Heredará color {intersectionData?.prevBlock?.color === QuadrangularTheme.red ? 'Rojo' : 
+                  intersectionData?.prevBlock?.color === QuadrangularTheme.blue ? 'Azul' : 
+                  intersectionData?.prevBlock?.color === QuadrangularTheme.yellow ? 'Amarillo' : 'Morado'})
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -788,5 +1023,43 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 17,
     fontWeight: '600',
+  },
+  intersectionModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  intersectionModalContent: {
+    backgroundColor: QuadrangularTheme.background.secondary,
+    borderRadius: 16,
+    padding: 24,
+    width: '85%',
+    gap: 16,
+  },
+  intersectionModalTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  intersectionButton: {
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    backgroundColor: QuadrangularTheme.background.card,
+  },
+  intersectionButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
+    textAlign: 'center',
+  },
+  intersectionButtonSubtext: {
+    fontSize: 13,
+    color: QuadrangularTheme.text.secondary,
+    textAlign: 'center',
+    marginTop: 4,
   },
 });

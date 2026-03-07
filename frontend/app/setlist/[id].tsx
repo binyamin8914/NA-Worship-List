@@ -48,6 +48,7 @@ interface Song {
 
 interface SetlistBlock {
   type: string;
+  title?: string;  // Título personalizado del bloque (ej: "Otros (Bautismos)")
   blockKey?: string | null;
   songs: Song[];
 }
@@ -63,8 +64,10 @@ interface SetlistDetail {
 const blockLabels: { [key: string]: string } = {
   rapidas: 'Canciones Rápidas',
   lentas: 'Canciones Lentas',
+  postPreaching: 'Post Predicación',
   ofrenda: 'Ofrenda',
   final: 'Canto Final',
+  others: 'Otros (Especial)',
 };
 
 export default function SetlistDetailScreen() {
@@ -117,17 +120,21 @@ export default function SetlistDetailScreen() {
     if (!setlist || !setlist.blocks_with_songs) return '';
 
     const blockColors: { [key: string]: string } = {
-      rapidas: '#E53E3E',
-      lentas: '#3182CE',
-      ofrenda: '#F6AD55',
-      final: '#6B46C1',
+      rapidas: '#E53E3E',        // Rojo
+      lentas: '#3182CE',         // Azul
+      postPreaching: '#3182CE',  // Azul (igual que lentas)
+      ofrenda: '#F6AD55',        // Amarillo
+      final: '#6B46C1',          // Morado
+      others: '#F6AD55',         // Amarillo (camaleónico, default)
     };
 
     const blockLabels: { [key: string]: string } = {
       rapidas: 'Canciones Rápidas',
       lentas: 'Canciones Lentas',
+      postPreaching: 'Post Predicación',
       ofrenda: 'Ofrenda',
       final: 'Canto Final',
+      others: 'Otros (Especial)',
     };
 
     // Calcular total de canciones para ajustar tamaños dinámicamente
@@ -154,10 +161,12 @@ export default function SetlistDetailScreen() {
       const color = blockColors[block.type] || '#6B46C1';
       const blockKey = block.blockKey;
       
+      const displayTitle = block.title || blockLabels[block.type] || block.type;
+      
       songsHTML += `
         <div style="margin-bottom: ${blockMargin}; page-break-inside: avoid;">
           <div style="background-color: ${color}; color: white; padding: ${blockHeaderPadding}; border-radius: 3px; display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-weight: bold; font-size: ${blockHeaderFontSize}; text-transform: uppercase; letter-spacing: 0.3px;">${blockLabels[block.type] || block.type}</span>
+            <span style="font-weight: bold; font-size: ${blockHeaderFontSize}; text-transform: uppercase; letter-spacing: 0.3px;">${displayTitle}</span>
             ${blockKey ? `<span style="background: rgba(255,255,255,0.3); padding: 4px 10px; border-radius: 3px; font-size: 11px; font-weight: 600;">Tono: ${getDisplayKey(blockKey)}</span>` : ''}
           </div>
           <table style="width: 100%; border-collapse: collapse; border: 2px solid ${color}; background: white;">
@@ -422,7 +431,7 @@ export default function SetlistDetailScreen() {
     return (
       <View key={block.type} style={styles.block}>
         <View style={[styles.blockHeader, { backgroundColor: color }]}>
-          <Text style={styles.blockTitle}>{blockLabels[block.type] || block.type}</Text>
+          <Text style={styles.blockTitle}>{block.title || blockLabels[block.type] || block.type}</Text>
           <View style={styles.blockHeaderRight}>
             {block.blockKey && (
               <View style={styles.blockKeyBadge}>

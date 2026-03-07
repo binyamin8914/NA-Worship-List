@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import DraggableFlatList, { RenderItemParams } from 'react-native-draggable-flatlist';
 import { Ionicons } from '@expo/vector-icons';
 import { QuadrangularTheme } from '../../constants/theme';
 import { SetlistBlock, SetlistSong, getDisplayKey } from './types';
@@ -10,6 +11,7 @@ interface SetlistBlockComponentProps {
   onRemoveSong: (blockType: string, songIndex: number) => void;
   onOpenBlockKeySelector: (blockType: string) => void;
   onOpenSongKeySelector: (blockType: string, songIndex: number) => void;
+  onReorderSongs: (blockType: string, songs: SetlistSong[]) => void;
 }
 
 export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
@@ -18,36 +20,21 @@ export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
   onRemoveSong,
   onOpenBlockKeySelector,
   onOpenSongKeySelector,
+  onReorderSongs,
 }) => {
-  return (
-    <View style={styles.blockContainer}>
-      <View style={[styles.blockHeader, { backgroundColor: block.color }]}>
-        <Text style={styles.blockTitle}>{block.title}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          {block.blockKey && (
-            <View style={styles.blockKeyBadge}>
-              <Text style={styles.blockKeyText}>{getDisplayKey(block.blockKey)}</Text>
-            </View>
-          )}
-          <TouchableOpacity onPress={() => onOpenBlockKeySelector(block.type)}>
-            <Ionicons name="musical-notes" size={18} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.blockCount}>
-            {block.songs.length}/{block.maxSongs}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.blockContent}>
-        {block.songs.map((song: SetlistSong, index: number) => {
+  const renderSongItem = ({ item: song, getIndex, drag, isActive }: RenderItemParams<SetlistSong>) => {
+          const index = getIndex();
+          if (index === undefined) return null;
+          
           const displayKey = song.customKey || block.blockKey || song.metadata?.key;
           const originalKey = song.metadata?.key;
           const isKeyChanged = displayKey && originalKey && displayKey !== originalKey;
           const hasCustomKey = song.customKey !== null && song.customKey !== undefined;
 
           return (
-            <View key={index} style={styles.songCard}>
-              <View style={styles.songCardHeader}>
+            <TouchableOpacity onLongPress={drag} disabled={isActive} activeOpacity={1}>
+              <View style={[styles.songCard, isActive && styles.songCardDragging]}>
+                <View style={styles.songCardHeader}>
                 <TouchableOpacity 
                   onPress={() => onOpenSongKeySelector(block.type, index)}
                   style={[
@@ -110,8 +97,39 @@ export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
                 )}
               </View>
             </View>
+            </TouchableOpacity>
           );
-        })}
+        };
+
+  return (
+    <View style={styles.blockContainer}>
+      <View style={[styles.blockHeader, { backgroundColor: block.color }]}>
+        <Text style={styles.blockTitle}>{block.title}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {block.blockKey && (
+            <View style={styles.blockKeyBadge}>
+              <Text style={styles.blockKeyText}>{getDisplayKey(block.blockKey)}</Text>
+            </View>
+          )}
+          <TouchableOpacity onPress={() => onOpenBlockKeySelector(block.type)}>
+            <Ionicons name="musical-notes" size={18} color="#fff" />
+          </TouchableOpacity>
+          <Text style={styles.blockCount}>
+            {block.songs.length}/{block.maxSongs}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.blockContent}>
+        {block.songs.length > 0 && (
+          <DraggableFlatList
+            data={block.songs}
+            onDragEnd={({ data }) => onReorderSongs(block.type, data)}
+            keyExtractor={(item, index) => `${item.id}-${index}`}
+            renderItem={renderSongItem}
+            containerStyle={{ flex: 0 }}
+          />
+        )}
 
         {/* Show prompt to assign block key when songs are added but no block key */}
         {block.songs.length > 0 && !block.blockKey && (
@@ -186,6 +204,10 @@ const styles = StyleSheet.create({
     backgroundColor: QuadrangularTheme.background.card,
     borderRadius: 8,
     padding: 10,
+  },
+  songCardDragging: {
+    opacity: 0.7,
+    elevation: 5,
   },
   songCardHeader: {
     flexDirection: 'row',

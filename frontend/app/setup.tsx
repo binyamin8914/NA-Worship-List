@@ -8,6 +8,9 @@ import {
   ScrollView,
   Switch,
   useColorScheme,
+  Modal,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -99,6 +102,7 @@ export default function SetupScreen() {
   const [others, setOthers] = useState(false);
   const [othersCount, setOthersCount] = useState(3);
   const [othersReason, setOthersReason] = useState('');
+  const [showOthersModal, setShowOthersModal] = useState(false);
   const [theme, setTheme] = useState((params.theme as string) || '');
   const router = useRouter();
   const { alertState, showAlert, hideAlert } = useCustomAlert();
@@ -200,21 +204,16 @@ export default function SetupScreen() {
                 color={QuadrangularTheme.yellow}
               />
             </View>
-            <View style={[styles.inputContainer, { backgroundColor: appTheme.background.secondary, borderColor: appTheme.background.card }]}>
-              <Ionicons
-                name="pencil-outline"
-                size={18}
-                color={appTheme.text.secondary}
-                style={styles.inputIcon}
-              />
-              <TextInput
-                style={[styles.input, { color: appTheme.text.primary }]}
-                placeholder='Motivo: Ej: "Especial", "Presentación de bebés", etc.'
-                placeholderTextColor={appTheme.text.disabled}
-                value={othersReason}
-                onChangeText={setOthersReason}
-              />
-            </View>
+            <TouchableOpacity
+              style={[styles.motivoButton, { backgroundColor: appTheme.background.secondary, borderColor: appTheme.background.card }]}
+              onPress={() => setShowOthersModal(true)}
+            >
+              <Ionicons name="pencil-outline" size={18} color={appTheme.text.secondary} />
+              <Text style={[styles.motivoButtonText, { color: othersReason ? appTheme.text.primary : appTheme.text.disabled }]}>
+                {othersReason || 'Motivo: Ej: "Especial", "Presentación de bebés", etc.'}
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color={appTheme.text.secondary} />
+            </TouchableOpacity>
           </View>
         )}
       </View>
@@ -312,6 +311,65 @@ export default function SetupScreen() {
         icon={alertState.icon}
         onDismiss={hideAlert}
       />
+
+      {/* Modal para ingresar motivo de "Otros" */}
+      <Modal
+        visible={showOthersModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowOthersModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            style={styles.modalOverlay}
+            onPress={() => setShowOthersModal(false)}
+          >
+            <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()}>
+              <View style={[styles.modalContent, { backgroundColor: appTheme.background.card }]}>
+                <View style={styles.modalHeader}>
+                  <Text style={[styles.modalTitle, { color: appTheme.text.primary }]}>
+                    Motivo del Bloque Especial
+                  </Text>
+                  <TouchableOpacity onPress={() => setShowOthersModal(false)}>
+                    <Ionicons name="close" size={28} color={appTheme.text.secondary} />
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={[styles.modalSubtitle, { color: appTheme.text.secondary }]}>
+                  Describe el propósito de este bloque especial
+                </Text>
+
+                <TextInput
+                  style={[styles.modalInput, {
+                    backgroundColor: appTheme.background.secondary,
+                    color: appTheme.text.primary,
+                    borderColor: appTheme.background.card,
+                  }]}
+                  placeholder='Ej: "Especial de Navidad", "Presentación de bebés", etc.'
+                  placeholderTextColor={appTheme.text.disabled}
+                  value={othersReason}
+                  onChangeText={setOthersReason}
+                  multiline
+                  numberOfLines={3}
+                  maxLength={100}
+                  autoFocus
+                />
+
+                <TouchableOpacity
+                  style={[styles.modalButton, { backgroundColor: QuadrangularTheme.yellow }]}
+                  onPress={() => setShowOthersModal(false)}
+                >
+                  <Text style={styles.modalButtonText}>Confirmar</Text>
+                </TouchableOpacity>
+              </View>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </KeyboardAvoidingView>
+      </Modal>
     </ScrollView>
   );
 }
@@ -416,6 +474,80 @@ const styles = StyleSheet.create({
   continueButtonText: {
     color: '#fff',
     fontSize: 17,
+    fontWeight: '600',
+  },
+  motivoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: QuadrangularTheme.dark.background.secondary,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.dark.background.card,
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+    gap: 10,
+  },
+  motivoButtonText: {
+    flex: 1,
+    fontSize: 15,
+    color: QuadrangularTheme.dark.text.disabled,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: QuadrangularTheme.dark.background.card,
+    borderRadius: 16,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: QuadrangularTheme.dark.text.primary,
+  },
+  modalSubtitle: {
+    fontSize: 14,
+    color: QuadrangularTheme.dark.text.secondary,
+    marginBottom: 16,
+  },
+  modalInput: {
+    backgroundColor: QuadrangularTheme.dark.background.secondary,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: QuadrangularTheme.dark.background.card,
+    padding: 14,
+    fontSize: 15,
+    color: QuadrangularTheme.dark.text.primary,
+    minHeight: 80,
+    textAlignVertical: 'top',
+    marginBottom: 16,
+  },
+  modalButton: {
+    backgroundColor: QuadrangularTheme.yellow,
+    borderRadius: 10,
+    padding: 14,
+    alignItems: 'center',
+  },
+  modalButtonText: {
+    color: '#fff',
+    fontSize: 16,
     fontWeight: '600',
   },
 });
