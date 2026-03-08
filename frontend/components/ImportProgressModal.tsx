@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Modal, Animated, Easing, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Modal, Animated, Easing, ScrollView, TouchableOpacity, useColorScheme } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme } from '../constants/theme';
+import { QuadrangularTheme, getTheme } from '../constants/theme';
 
 interface ImportProgressModalProps {
   visible: boolean;
@@ -26,6 +26,8 @@ export const ImportProgressModal: React.FC<ImportProgressModalProps> = ({
 }) => {
   const spinValue = useRef(new Animated.Value(0)).current;
   const scaleValue = useRef(new Animated.Value(0)).current;
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
 
   useEffect(() => {
     if (visible) {
@@ -65,6 +67,7 @@ export const ImportProgressModal: React.FC<ImportProgressModalProps> = ({
         <Animated.View
           style={[
             styles.content,
+            { backgroundColor: theme.background.secondary },
             {
               transform: [{ scale: scaleValue }],
             },
@@ -75,17 +78,18 @@ export const ImportProgressModal: React.FC<ImportProgressModalProps> = ({
             <Animated.View
               style={[
                 styles.spinnerOuter,
+                { borderColor: theme.background.card, borderTopColor: QuadrangularTheme.purple, borderRightColor: QuadrangularTheme.purple },
                 {
                   transform: [{ rotate: spin }],
                 },
               ]}
             >
-              <View style={styles.spinnerInner} />
+              <View style={[styles.spinnerInner, { backgroundColor: theme.background.secondary }]} />
             </Animated.View>
             
             {/* Contador central */}
             <View style={styles.counterContainer}>
-              <Text style={styles.counterText}>
+              <Text style={[styles.counterText, { color: theme.text.primary }]}>
                 {current}/{total}
               </Text>
               <Text style={styles.progressPercentage}>
@@ -101,21 +105,21 @@ export const ImportProgressModal: React.FC<ImportProgressModalProps> = ({
               size={24} 
               color={isComplete ? QuadrangularTheme.success : QuadrangularTheme.purple} 
             />
-            <Text style={styles.message}>{message}</Text>
+            <Text style={[styles.message, { color: theme.text.primary }]}>{message}</Text>
           </View>
 
           {/* Canción actual procesándose */}
           {currentSongTitle && !isComplete && (
             <View style={styles.currentSongContainer}>
               <Ionicons name="disc" size={16} color={QuadrangularTheme.purple} />
-              <Text style={styles.currentSongText} numberOfLines={2}>
+              <Text style={[styles.currentSongText, { color: theme.text.primary }]} numberOfLines={2}>
                 {currentSongTitle}
               </Text>
             </View>
           )}
 
           {/* Barra de progreso */}
-          <View style={styles.progressBarContainer}>
+          <View style={[styles.progressBarContainer, { backgroundColor: theme.background.card }]}>
             <View
               style={[
                 styles.progressBar,
@@ -127,7 +131,7 @@ export const ImportProgressModal: React.FC<ImportProgressModalProps> = ({
             />
           </View>
 
-          <Text style={styles.subtitle}>
+          <Text style={[styles.subtitle, { color: theme.text.secondary }]}>
             {isComplete
               ? '¡Todas las canciones han sido procesadas!'
               : current < total
@@ -137,15 +141,15 @@ export const ImportProgressModal: React.FC<ImportProgressModalProps> = ({
 
           {/* Lista de canciones procesadas */}
           {processedSongs.length > 0 && (
-            <View style={styles.processedContainer}>
-              <Text style={styles.processedTitle}>
+            <View style={[styles.processedContainer, { backgroundColor: theme.background.card }]}>
+              <Text style={[styles.processedTitle, { color: theme.text.secondary }]}>
                 Últimas procesadas:
               </Text>
               <ScrollView style={styles.processedList} nestedScrollEnabled>
                 {processedSongs.slice(-5).reverse().map((song, index) => (
                   <View key={index} style={styles.processedItem}>
                     <Ionicons name="checkmark-circle" size={14} color={QuadrangularTheme.success} />
-                    <Text style={styles.processedSongText} numberOfLines={1}>
+                    <Text style={[styles.processedSongText, { color: theme.text.secondary }]} numberOfLines={1}>
                       {song}
                     </Text>
                   </View>

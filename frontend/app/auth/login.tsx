@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Image,
   useColorScheme,
+  SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
@@ -48,13 +49,14 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={[styles.container, { backgroundColor: theme.background.primary }]}
-    >
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <View style={styles.logoContainer}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background.primary }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardView}
+      >
+        <View style={styles.content}>
+          <View style={styles.header}>
+            <View style={styles.logoContainer}>
             {/* Temporalmente usa ícono hasta que subas logo.png */}
             <Ionicons name="musical-notes" size={64} color={QuadrangularTheme.purple} />
             {/* Una vez subas logo.png, descomenta esto y comenta el ícono arriba:
@@ -64,14 +66,14 @@ export default function LoginScreen() {
               resizeMode="contain"
             />
             */}
+            </View>
+            <Text style={[styles.title, { color: theme.text.primary }]}>Worship List</Text>
+            <Text style={[styles.subtitle, { color: theme.text.secondary }]}>{Texts.auth.signInToContinue}</Text>
           </View>
-          <Text style={[styles.title, { color: theme.text.primary }]}>Worship List</Text>
-          <Text style={[styles.subtitle, { color: theme.text.secondary }]}>{Texts.auth.signInToContinue}</Text>
-        </View>
 
-        <View style={styles.form}>
-          <View style={[styles.inputContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}
-          >
+          <View style={styles.form}>
+            <View style={[styles.inputContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}
+            >
             <Ionicons name="mail-outline" size={20} color={theme.text.secondary} style={styles.inputIcon} />
             <TextInput
               style={[styles.input, { color: theme.text.primary }]}
@@ -82,10 +84,10 @@ export default function LoginScreen() {
               autoCapitalize="none"
               keyboardType="email-address"
             />
-          </View>
+            </View>
 
-          <View style={[styles.inputContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}
-          >
+            <View style={[styles.inputContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}
+            >
             <Ionicons name="lock-closed-outline" size={20} color={theme.text.secondary} style={styles.inputIcon} />
             <TextInput
               style={[styles.input, { color: theme.text.primary }]}
@@ -96,43 +98,47 @@ export default function LoginScreen() {
               secureTextEntry
               autoCapitalize="none"
             />
-          </View>
+            </View>
 
-          <TouchableOpacity
-            style={[styles.button, loading && styles.buttonDisabled]}
-            onPress={handleLogin}
-            disabled={loading}
-          >
+            <TouchableOpacity
+              style={[styles.button, loading && styles.buttonDisabled]}
+              onPress={handleLogin}
+              disabled={loading}
+            >
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
               <Text style={styles.buttonText}>{Texts.auth.signIn}</Text>
-            )}
-          </TouchableOpacity>
-
-          <View style={styles.footer}>
-            <Text style={[styles.footerText, { color: theme.text.secondary }]}>{Texts.auth.dontHaveAccount} </Text>
-            <TouchableOpacity onPress={() => router.push('/auth/signup')}>
-              <Text style={styles.linkText}>{Texts.auth.signUp}</Text>
+              )}
             </TouchableOpacity>
+
+            <View style={styles.footer}>
+              <Text style={[styles.footerText, { color: theme.text.secondary }]}>{Texts.auth.dontHaveAccount} </Text>
+              <TouchableOpacity onPress={() => router.push('/auth/signup')}>
+                <Text style={styles.linkText}>{Texts.auth.signUp}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
-      </View>
 
-      <CustomAlert
-        visible={alertState.visible}
-        title={alertState.title}
-        message={alertState.message}
-        buttons={alertState.buttons}
-        icon={alertState.icon}
-        onDismiss={hideAlert}
-      />
-    </KeyboardAvoidingView>
+        <CustomAlert
+          visible={alertState.visible}
+          title={alertState.title}
+          message={alertState.message}
+          buttons={alertState.buttons}
+          icon={alertState.icon}
+          onDismiss={hideAlert}
+        />
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
+  },
+  keyboardView: {
     flex: 1,
   },
   content: {

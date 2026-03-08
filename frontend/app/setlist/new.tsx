@@ -7,11 +7,14 @@ import {
   ScrollView,
   ActivityIndicator,
   Modal,
+  SafeAreaView,
+  useColorScheme,
+  TextInput,
 } from 'react-native';
 import DraggableFlatList, { RenderItemParams } from 'react-native-draggable-flatlist';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme, Texts, BlockColors } from '../../constants/theme';
+import { QuadrangularTheme, Texts, BlockColors, getTheme } from '../../constants/theme';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient, Song } from '../../lib/api';
 import { SetlistBlockComponent } from '../../components/setlist/SetlistBlock';
@@ -26,6 +29,8 @@ export default function SetlistScreen() {
   const router = useRouter();
   const { getIdToken } = useAuth();
   const { alertState, showAlert, hideAlert } = useCustomAlert();
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
   
   const [blocks, setBlocks] = useState<SetlistBlock[]>([]);
   const [loading, setLoading] = useState(true);
@@ -64,6 +69,28 @@ export default function SetlistScreen() {
   // Track if preselected song was added
   const [preselectedSongAdded, setPreselectedSongAdded] = useState(false);
 
+  // Individual Reasons modal state (for "Otros" block with multiple songs)
+  const [showReasonsModal, setShowReasonsModal] = useState(false);
+  const [reasonsModalData, setReasonsModalData] = useState<{
+    block: SetlistBlock;
+    pendingSong: SetlistSong;
+  } | null>(null);
+  const [showIndividualReasonInput, setShowIndividualReasonInput] = useState(false);
+  const [individualReasonInputData, setIndividualReasonInputData] = useState<{
+    block: SetlistBlock;
+    song: SetlistSong;
+  } | null>(null);
+  const [tempIndividualReason, setTempIndividualReason] = useState('');
+  const [pendingSongsForReasons, setPendingSongsForReasons] = useState<SetlistSong[]>([]);
+  const [predefinedIndividualReasons, setPredefinedIndividualReasons] = useState<string[]>([]);
+  
+  // Predefined reasons selector modal state
+  const [showPredefinedReasonsSelector, setShowPredefinedReasonsSelector] = useState(false);
+  const [predefinedReasonsSelectorData, setPredefinedReasonsSelectorData] = useState<{
+    block: SetlistBlock;
+    song: SetlistSong;
+  } | null>(null);
+
   // Intersection dialog state for drag & drop
   const [showIntersectionDialog, setShowIntersectionDialog] = useState(false);
   const [intersectionData, setIntersectionData] = useState<{
@@ -79,35 +106,65 @@ export default function SetlistScreen() {
   }, []);
 
   /**
-   * Lógica Camaleónica: Determina el color del bloque "Otros" según su posición
-   * - Rojo: Si está cerca de "Rápidas"
-   * - Azul: Si está cerca de "Lentas" o "Post Predicación"  
-   * - Amarillo: Si está cerca de "Ofrenda" (o por defecto si está solo al final)
-   * - Morado: Si está cerca de "Final"
+   * Detecta si el título del bloque "Otros" contiene palabras clave que definen un color estático
+   * Retorna el color si encuentra coincidencia, o null si debe ser camaleónico
+   */
+  const getStaticColorFromTitle = (title: string): string | null => {
+    const lowerTitle = title.toLowerCase();
+    
+    // Detectar "ofrenda" en el título
+    if (lowerTitle.includes('ofrenda')) {
+      return QuadrangularTheme.yellow;
+    }
+    // Detectar "rápida/rápidas" en el título
+    if (lowerTitle.includes('rápida') || lowerTitle.includes('rapida')) {
+      return QuadrangularTheme.red;
+    }
+    // Detectar "lenta/lentas" en el título
+    if (lowerTitle.includes('lenta')) {
+      return QuadrangularTheme.blue;
+    }
+    // Detectar "final" en el título
+    if (lowerTitle.includes('final')) {
+      return QuadrangularTheme.purple;
+    }
+    
+    return null; // No tiene palabra clave, es camaleónico
+  };
+
+  /**
+   * Lógica Camaleónica Mejorada: Determina el color del bloque "Otros" según su posición
+   * Aplica en CADA intersección siguiendo estas reglas:
+   * - Si tiene bloque anterior: toma el color del anterior ("Después de X")
+   * - Si solo tiene bloque siguiente: toma el color del siguiente ("Antes de Y")
+   * - Excepción: Si el motivo contiene "Ofrenda", siempre usa Amarillo
    */
   const getChameleonicColor = (blocks: SetlistBlock[], othersIndex: number): string => {
-    // Si es el único bloque o está aislado, usar amarillo por defecto
+    const block = blocks[othersIndex];
+    
+    // EXCEPCIÓN: Verificar si el título contiene palabras clave que definen color estático
+    const staticColor = getStaticColorFromTitle(block.title);
+    if (staticColor) {
+      return staticColor;
+    }
+    
+    // Si es el único bloque, usar amarillo por defecto
     if (blocks.length === 1) return QuadrangularTheme.yellow;
     
     const prevBlock = othersIndex > 0 ? blocks[othersIndex - 1] : null;
     const nextBlock = othersIndex < blocks.length - 1 ? blocks[othersIndex + 1] : null;
     
-    // Prioridad 1: Verificar bloques adyacentes
-    if (prevBlock?.type === 'rapidas' || nextBlock?.type === 'rapidas') {
-      return QuadrangularTheme.red; // Rojo
-    }
-    if (prevBlock?.type === 'final' || nextBlock?.type === 'final') {
-      return QuadrangularTheme.purple; // Morado
-    }
-    if (prevBlock?.type === 'lentas' || nextBlock?.type === 'lentas' || 
-        prevBlock?.type === 'postPreaching' || nextBlock?.type === 'postPreaching') {
-      return QuadrangularTheme.blue; // Azul
-    }
-    if (prevBlock?.type === 'ofrenda' || nextBlock?.type === 'ofrenda') {
-      return QuadrangularTheme.yellow; // Amarillo
+    // PRIORIDAD 1: "Después de" - Si hay bloque anterior, tomar su color
+    if (prevBlock) {
+      return prevBlock.color;
     }
     
-    // Por defecto: Amarillo (si está al final o aislado)
+    // PRIORIDAD 2: "Antes de" - Si solo hay bloque siguiente, tomar su color
+    if (nextBlock) {
+      return nextBlock.color;
+    }
+    
+    // Por defecto: Amarillo (si está completamente aislado, caso raro)
     return QuadrangularTheme.yellow;
   };
 
@@ -129,7 +186,8 @@ export default function SetlistScreen() {
   const initializeBlocks = () => {
     const newBlocks: SetlistBlock[] = [];
 
-    if (params.fastSongs) {
+    // Solo agregar bloque de Rápidas si está habilitado (fastSongs > 0)
+    if (params.fastSongs && parseInt(params.fastSongs as string) > 0) {
       newBlocks.push({
         type: 'rapidas',
         title: Texts.blocks.rapidas,
@@ -140,7 +198,8 @@ export default function SetlistScreen() {
       });
     }
 
-    if (params.slowSongs) {
+    // Solo agregar bloque de Lentas si está habilitado (slowSongs > 0)
+    if (params.slowSongs && parseInt(params.slowSongs as string) > 0) {
       newBlocks.push({
         type: 'lentas',
         title: Texts.blocks.lentas,
@@ -186,15 +245,37 @@ export default function SetlistScreen() {
 
     // "Otros" siempre al FINAL para que el usuario tenga contexto de todos los bloques
     if (params.others === 'true') {
-      const othersTitle = params.othersReason ? `Otros (${params.othersReason})` : 'Otros (Especial)';
       const othersCount = parseInt(params.othersCount as string) || 3;
+      const useIndividualReasons = params.useIndividualReasons === 'true';
+      const blockGeneralName = params.blockGeneralName as string;
+      const individualReasonsParam = params.individualReasons as string;
+      
+      // Si vienen motivos individuales predefinidos, parsearlos y guardarlos
+      if (individualReasonsParam) {
+        try {
+          const parsedReasons = JSON.parse(individualReasonsParam);
+          if (Array.isArray(parsedReasons)) {
+            setPredefinedIndividualReasons(parsedReasons);
+          }
+        } catch (e) {
+          console.error('Error parsing individualReasons:', e);
+        }
+      }
+      
+      // Si se usan motivos individuales, el título es el nombre general del bloque
+      // Si se usa el mismo motivo, el título es el motivo ingresado
+      const othersTitle = (useIndividualReasons && blockGeneralName) 
+        ? blockGeneralName 
+        : (params.othersReason as string || 'Especial');
+
       newBlocks.push({
         type: 'others',
         title: othersTitle,
-        color: QuadrangularTheme.yellow, // Color temporal, se actualizar\u00e1 con l\u00f3gica camale\u00f3nica
+        color: QuadrangularTheme.yellow, // Color temporal, se actualizará con lógica camaleónica
         songs: [],
         maxSongs: othersCount,
         blockKey: null,
+        useIndividualReasons: othersCount > 1 ? useIndividualReasons : false,
       });
     }
 
@@ -209,7 +290,7 @@ export default function SetlistScreen() {
    * Renderiza cada bloque en el DraggableFlatList
    */
   const renderBlockItem = ({ item, drag, isActive }: RenderItemParams<SetlistBlock>) => (
-    <TouchableOpacity onLongPress={drag} disabled={isActive} activeOpacity={1}>
+    <View style={{ opacity: isActive ? 0.5 : 1 }}>
       <SetlistBlockComponent
         block={item}
         onAddSong={handleAddSong}
@@ -217,8 +298,10 @@ export default function SetlistScreen() {
         onOpenBlockKeySelector={openBlockKeySelector}
         onOpenSongKeySelector={openSongKeySelector}
         onReorderSongs={handleReorderSongs}
+        onDrag={drag}
+        isActive={isActive}
       />
-    </TouchableOpacity>
+    </View>
   );
 
   /**
@@ -230,13 +313,18 @@ export default function SetlistScreen() {
       return;
     }
 
-    // Si el bloque fue soltado entre dos bloques (diferencia > 1), mostrar diálogo de intersección
     const draggedBlock = data[to];
     const prevBlock = to > 0 ? data[to - 1] : null;
     const nextBlock = to < data.length - 1 ? data[to + 1] : null;
 
-    // Solo mostrar diálogo si hay bloques adyacentes (no en los extremos)
-    if (prevBlock && nextBlock) {
+    // Verificar si el bloque tiene un color estático (basado en palabra clave en el título)
+    const hasStaticColor = draggedBlock.type === 'others' && getStaticColorFromTitle(draggedBlock.title) !== null;
+
+    // Solo mostrar diálogo de intersección si:
+    // 1. El bloque arrastrado es "others" (camaleónico)
+    // 2. NO tiene un color estático (no contiene palabras clave como "ofrenda")
+    // 3. Hay bloques adyacentes (no en los extremos)
+    if (draggedBlock.type === 'others' && !hasStaticColor && prevBlock && nextBlock) {
       setIntersectionData({
         draggedBlock,
         prevBlock,
@@ -246,7 +334,7 @@ export default function SetlistScreen() {
       });
       setShowIntersectionDialog(true);
     } else {
-      // Si está en un extremo, aplicar el reorden directamente
+      // Para otros bloques o si está en un extremo, aplicar el reorden directamente
       const blocksWithChameleonicColors = updateChameleonicColors(data);
       setBlocks(blocksWithChameleonicColors);
     }
@@ -638,6 +726,47 @@ export default function SetlistScreen() {
       customKey: null,
     };
 
+    // GESTIÓN INTELIGENTE DE ESPECIALES: Detectar si es el bloque "Otros" y es la segunda canción
+    if (currentBlock.type === 'others') {
+      const currentOthersBlock = blocks.find(b => b.type === 'others');
+      
+      // Si es la segunda canción Y el bloque tiene capacidad para 2+ canciones Y aún no se ha configurado el modo
+      if (currentOthersBlock && currentOthersBlock.maxSongs > 1 && currentOthersBlock.songs.length === 1 && currentOthersBlock.useIndividualReasons === undefined) {
+        // Guardar la canción pendiente y mostrar modal de unificación
+        setReasonsModalData({
+          block: currentOthersBlock,
+          pendingSong: setlistSong
+        });
+        setShowReasonsModal(true);
+        setShowSuggestions(false);
+        return; // No agregar la canción aún, esperar decisión del usuario
+      }
+      
+      // Si ya decidió usar motivos individuales
+      if (currentOthersBlock && currentOthersBlock.useIndividualReasons === true) {
+        // Si hay motivos predefinidos, mostrar selector
+        if (predefinedIndividualReasons.length > 0) {
+          setPredefinedReasonsSelectorData({
+            block: currentOthersBlock,
+            song: setlistSong
+          });
+          setShowPredefinedReasonsSelector(true);
+          setShowSuggestions(false);
+          return; // No agregar la canción aún, esperar que seleccione el motivo
+        } else {
+          // Si NO hay motivos predefinidos, pedir el motivo al usuario
+          setIndividualReasonInputData({
+            block: currentOthersBlock,
+            song: setlistSong
+          });
+          setShowIndividualReasonInput(true);
+          setShowSuggestions(false);
+          return; // No agregar la canción aún, esperar que ingrese el motivo
+        }
+      }
+    }
+
+    // Agregar canción normalmente
     const updatedBlocks = blocks.map((block) => {
       if (block.type === currentBlock.type && block.songs.length < block.maxSongs) {
         return {
@@ -675,6 +804,147 @@ export default function SetlistScreen() {
     });
 
     setBlocks(updatedBlocks);
+  };
+
+  /**
+   * GESTIÓN INTELIGENTE DE ESPECIALES: Manejar decisión de motivos unificados
+   */
+  const handleUnifiedReasonChoice = () => {
+    if (!reasonsModalData) return;
+    
+    const { block, pendingSong } = reasonsModalData;
+    
+    // Marcar el bloque como usando motivo unificado (no individual)
+    // El título del bloque ya es el motivo unificado
+    const updatedBlocks = blocks.map((b) => {
+      if (b.type === 'others') {
+        return {
+          ...b,
+          useIndividualReasons: false,
+          songs: [...b.songs, pendingSong],
+        };
+      }
+      return b;
+    });
+    
+    setBlocks(updatedBlocks);
+    setShowReasonsModal(false);
+    setReasonsModalData(null);
+  };
+
+  /**
+   * GESTIÓN INTELIGENTE DE ESPECIALES: Manejar decisión de motivos individuales
+   */
+  const handleIndividualReasonsChoice = () => {
+    if (!reasonsModalData) return;
+    
+    // Cerrar el modal de decisión y mostrar el input para el nombre general del bloque
+    setShowReasonsModal(false);
+    
+    // Solicitar nombre general del bloque
+    showAlert(
+      'Nombre del Bloque Especial',
+      'Ingresa un nombre general para este bloque de canciones especiales:',
+      [
+        { text: 'Cancelar', style: 'cancel', onPress: () => {
+          setReasonsModalData(null);
+        }},
+        { text: 'Continuar', onPress: (inputValue?: string) => {
+          const blockName = inputValue?.trim() || 'Especiales';
+          handleConfirmIndividualReasons(blockName);
+        }}
+      ],
+      'create-outline',
+      true, // Enable input
+      reasonsModalData.block.title // Default value
+    );
+  };
+
+  /**
+   * Confirmar el uso de motivos individuales con el nombre general del bloque
+   */
+  const handleConfirmIndividualReasons = (blockName: string) => {
+    if (!reasonsModalData) return;
+    
+    const { block, pendingSong } = reasonsModalData;
+    
+    // Actualizar el bloque con el nuevo nombre y marcar como usando motivos individuales
+    const updatedBlocks = blocks.map((b) => {
+      if (b.type === 'others') {
+        return {
+          ...b,
+          title: blockName,
+          useIndividualReasons: true,
+          // Agregar la canción pendiente
+          songs: [...b.songs, pendingSong],
+        };
+      }
+      return b;
+    });
+    
+    setBlocks(updatedBlocks);
+    setReasonsModalData(null);
+    
+    // Preparar cola de canciones que necesitan motivo individual
+    // Incluir la primera canción (que ya estaba) + la canción pendiente
+    const firstSong = block.songs[0];
+    const songsNeedingReasons = [firstSong, pendingSong];
+    setPendingSongsForReasons(songsNeedingReasons);
+    
+    // Pedir motivo para la primera canción
+    setTimeout(() => {
+      setIndividualReasonInputData({
+        block: updatedBlocks.find(b => b.type === 'others')!,
+        song: firstSong
+      });
+      setTempIndividualReason('');
+      setShowIndividualReasonInput(true);
+    }, 300);
+  };
+
+  /**
+   * Guardar el motivo individual para una canción
+   */
+  const handleSaveIndividualReason = () => {
+    if (!individualReasonInputData) return;
+    
+    const { song } = individualReasonInputData;
+    const reason = tempIndividualReason.trim() || 'Sin motivo especificado';
+    
+    // Actualizar la canción con el motivo individual
+    const updatedBlocks = blocks.map((block) => {
+      if (block.type === 'others') {
+        return {
+          ...block,
+          songs: block.songs.map((s) => 
+            s.id === song.id ? { ...s, individualReason: reason } : s
+          ),
+        };
+      }
+      return block;
+    });
+    
+    setBlocks(updatedBlocks);
+    
+    // Verificar si hay más canciones en la cola que necesitan motivo
+    const remainingSongs = pendingSongsForReasons.filter(s => s.id !== song.id);
+    setPendingSongsForReasons(remainingSongs);
+    
+    if (remainingSongs.length > 0) {
+      // Pedir motivo para la siguiente canción
+      const nextSong = remainingSongs[0];
+      setIndividualReasonInputData({
+        block: updatedBlocks.find(b => b.type === 'others')!,
+        song: nextSong
+      });
+      setTempIndividualReason('');
+      // Mantener el modal abierto
+    } else {
+      // No hay más canciones, cerrar el modal
+      setShowIndividualReasonInput(false);
+      setIndividualReasonInputData(null);
+      setTempIndividualReason('');
+    }
   };
 
   /**
@@ -766,11 +1036,14 @@ export default function SetlistScreen() {
           theme: params.theme as string || '',
           blocks: blocks.map((b) => ({
             type: b.type,
-            title: b.title,  // Incluir título personalizado (ej: "Otros (Bautismos)")
+            title: b.title,  // Incluir título personalizado (ej: "Bautismos")
+            color: b.color,  // Incluir color asignado (camaleónico o estático)
             blockKey: b.blockKey || null,
+            useIndividualReasons: b.useIndividualReasons || false,  // Incluir modo de motivos individuales
             songs: b.songs.map((s) => ({
               id: s.id,
               customKey: s.customKey || null,
+              individualReason: s.individualReason || null,  // Incluir motivo individual
             })),
           })),
         };
@@ -803,21 +1076,21 @@ export default function SetlistScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={QuadrangularTheme.purple} />
-      </View>
+      <SafeAreaView style={[styles.loadingContainer, { backgroundColor: theme.background.primary }]}>
+        <ActivityIndicator size="large" color={theme.text.primary} />
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background.primary }]}>
+      <View style={[styles.header, { backgroundColor: theme.background.primary, borderBottomColor: theme.background.card }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={QuadrangularTheme.text.primary} />
+          <Ionicons name="arrow-back" size={24} color={theme.text.primary} />
         </TouchableOpacity>
         <View style={styles.headerInfo}>
-          <Text style={styles.headerTitle}>Lista de Adoración</Text>
-          <Text style={styles.headerSubtitle}>
+          <Text style={[styles.headerTitle, { color: theme.text.primary }]}>Lista de Adoración</Text>
+          <Text style={[styles.headerSubtitle, { color: theme.text.secondary }]}>
             {params.theme ? `Tema: ${params.theme}` : `${getTotalSongs()}/${getMaxSongs()} canciones`}
           </Text>
         </View>
@@ -826,7 +1099,7 @@ export default function SetlistScreen() {
             style={styles.saveHeaderButton}
             onPress={handleSaveList}
           >
-            <Ionicons name="checkmark-circle" size={28} color={QuadrangularTheme.purple} />
+            <Ionicons name="checkmark-circle" size={28} color={theme.text.primary} />
           </TouchableOpacity>
         )}
       </View>
@@ -911,6 +1184,194 @@ export default function SetlistScreen() {
         onDismiss={hideAlert}
       />
 
+      {/* Modal de Decisión de Motivos (Unificado vs Individual) */}
+      <Modal
+        visible={showReasonsModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setShowReasonsModal(false);
+          setReasonsModalData(null);
+        }}
+      >
+        <View style={styles.intersectionModalOverlay}>
+          <View style={[styles.intersectionModalContent, { backgroundColor: theme.background.secondary }]}>
+            <View style={styles.reasonsModalHeader}>
+              <Ionicons name="help-circle" size={32} color={QuadrangularTheme.yellow} />
+              <Text style={[styles.intersectionModalTitle, { color: theme.text.primary, marginTop: 12 }]}>
+                Gestión de Motivos
+              </Text>
+            </View>
+            
+            <Text style={[styles.reasonsModalSubtitle, { color: theme.text.secondary }]}>
+              Tienes múltiples canciones en este bloque especial.{'\n\n'}
+              ¿Deseas que todas tengan el mismo motivo o asignar motivos distintos a cada una?
+            </Text>
+            
+            <TouchableOpacity
+              style={[styles.reasonsButton, { backgroundColor: QuadrangularTheme.yellow }]}
+              onPress={handleUnifiedReasonChoice}
+            >
+              <Ionicons name="link" size={22} color="#fff" />
+              <Text style={styles.reasonsButtonText}>
+                Mismo Motivo para todas
+              </Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity
+              style={[styles.reasonsButton, { backgroundColor: QuadrangularTheme.purple }]}
+              onPress={handleIndividualReasonsChoice}
+            >
+              <Ionicons name="list" size={22} color="#fff" />
+              <Text style={styles.reasonsButtonText}>
+                Motivos Distintos
+              </Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity
+              style={[styles.reasonsCancelButton, { borderColor: theme.background.card }]}
+              onPress={() => {
+                setShowReasonsModal(false);
+                setReasonsModalData(null);
+              }}
+            >
+              <Text style={[styles.reasonsCancelButtonText, { color: theme.text.secondary }]}>
+                Cancelar
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal para seleccionar motivo predefinido */}
+      <Modal
+        visible={showPredefinedReasonsSelector}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowPredefinedReasonsSelector(false)}
+      >
+        <View style={styles.intersectionModalOverlay}>
+          <View style={[styles.intersectionModalContent, { backgroundColor: theme.background.secondary }]}>
+            <Text style={[styles.intersectionModalTitle, { color: theme.text.primary }]}>
+              Seleccionar Motivo
+            </Text>
+            
+            <Text style={[styles.reasonsModalSubtitle, { color: theme.text.secondary }]}>
+              Selecciona el motivo para esta canción:
+            </Text>
+            
+            <Text style={[styles.songNameLabel, { color: theme.text.primary }]}>
+              "{predefinedReasonsSelectorData?.song.metadata?.title || 'Canción'}"
+            </Text>
+            
+            <View style={{ maxHeight: 300, marginVertical: 16 }}>
+              {predefinedIndividualReasons.map((reason, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={[styles.reasonsButton, { 
+                    backgroundColor: QuadrangularTheme.yellow,
+                    marginBottom: 10
+                  }]}
+                  onPress={() => {
+                    if (predefinedReasonsSelectorData) {
+                      const { block, song } = predefinedReasonsSelectorData;
+                      
+                      // Asignar el motivo seleccionado
+                      song.individualReason = reason;
+                      
+                      // Agregar la canción al bloque
+                      const updatedBlocks = blocks.map(b => {
+                        if (b.type === block.type) {
+                          return {
+                            ...b,
+                            songs: [...b.songs, song]
+                          };
+                        }
+                        return b;
+                      });
+                      
+                      setBlocks(updatedBlocks);
+                      setShowPredefinedReasonsSelector(false);
+                      setPredefinedReasonsSelectorData(null);
+                      setShowSuggestions(false);
+                    }
+                  }}
+                >
+                  <Ionicons name="checkmark-circle" size={22} color="#fff" />
+                  <Text style={styles.reasonsButtonText}>{reason}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            
+            <TouchableOpacity
+              style={[styles.reasonsButton, { 
+                backgroundColor: theme.background.card,
+                borderWidth: 1,
+                borderColor: theme.text.disabled
+              }]}
+              onPress={() => {
+                setShowPredefinedReasonsSelector(false);
+                setPredefinedReasonsSelectorData(null);
+              }}
+            >
+              <Text style={[styles.reasonsButtonText, { color: theme.text.secondary }]}>
+                Cancelar
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal de Input para Motivo Individual */}
+      <Modal
+        visible={showIndividualReasonInput}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowIndividualReasonInput(false)}
+      >
+        <View style={styles.intersectionModalOverlay}>
+          <View style={[styles.intersectionModalContent, { backgroundColor: theme.background.secondary }]}>
+            <Text style={[styles.intersectionModalTitle, { color: theme.text.primary }]}>
+              Motivo Individual {pendingSongsForReasons.length > 0 && `(${pendingSongsForReasons.length} restante${pendingSongsForReasons.length > 1 ? 's' : ''})`}
+            </Text>
+            
+            <Text style={[styles.reasonsModalSubtitle, { color: theme.text.secondary }]}>
+              Ingresa el motivo específico para esta canción:
+            </Text>
+            
+            <Text style={[styles.songNameLabel, { color: theme.text.primary }]}>
+              "{individualReasonInputData?.song.metadata?.title || 'Canción'}"
+            </Text>
+            
+            <TextInput
+              style={[styles.reasonInput, { 
+                backgroundColor: theme.background.card, 
+                color: theme.text.primary,
+                borderColor: theme.background.card 
+              }]}
+              placeholder='Ej: "Especial Hermano Carlos", "Ministerio Jóvenes"'
+              placeholderTextColor={theme.text.disabled}
+              value={tempIndividualReason}
+              onChangeText={setTempIndividualReason}
+              multiline
+              numberOfLines={2}
+              maxLength={100}
+              autoFocus
+            />
+            
+            <TouchableOpacity
+              style={[styles.reasonsButton, { backgroundColor: QuadrangularTheme.yellow }]}
+              onPress={handleSaveIndividualReason}
+            >
+              <Ionicons name="checkmark-circle" size={22} color="#fff" />
+              <Text style={styles.reasonsButtonText}>
+                {pendingSongsForReasons.length > 1 ? 'Continuar' : 'Guardar Motivo'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       {/* Intersection Dialog Modal */}
       <Modal
         visible={showIntersectionDialog && intersectionData !== null}
@@ -922,48 +1383,44 @@ export default function SetlistScreen() {
         }}
       >
         <View style={styles.intersectionModalOverlay}>
-          <View style={styles.intersectionModalContent}>
-            <Text style={styles.intersectionModalTitle}>
+          <View style={[styles.intersectionModalContent, { backgroundColor: theme.background.secondary }]}>
+            <Text style={[styles.intersectionModalTitle, { color: theme.text.primary }]}>
               ¿Dónde deseas colocar "{intersectionData?.draggedBlock.title}"?
             </Text>
             
             <TouchableOpacity
               style={[
                 styles.intersectionButton,
-                { borderColor: intersectionData?.nextBlock?.color || QuadrangularTheme.purple }
+                { 
+                  borderColor: intersectionData?.nextBlock?.color || QuadrangularTheme.purple,
+                  backgroundColor: theme.background.card 
+                }
               ]}
               onPress={() => handleIntersectionChoice('before')}
             >
-              <Text style={styles.intersectionButtonText}>
+              <Text style={[styles.intersectionButtonText, { color: theme.text.primary }]}>
                 Antes de "{intersectionData?.nextBlock?.title}"
-              </Text>
-              <Text style={styles.intersectionButtonSubtext}>
-                (Heredará color {intersectionData?.nextBlock?.color === QuadrangularTheme.red ? 'Rojo' : 
-                  intersectionData?.nextBlock?.color === QuadrangularTheme.blue ? 'Azul' : 
-                  intersectionData?.nextBlock?.color === QuadrangularTheme.yellow ? 'Amarillo' : 'Morado'})
               </Text>
             </TouchableOpacity>
             
             <TouchableOpacity
               style={[
                 styles.intersectionButton,
-                { borderColor: intersectionData?.prevBlock?.color || QuadrangularTheme.purple }
+                { 
+                  borderColor: intersectionData?.prevBlock?.color || QuadrangularTheme.purple,
+                  backgroundColor: theme.background.card 
+                }
               ]}
               onPress={() => handleIntersectionChoice('after')}
             >
-              <Text style={styles.intersectionButtonText}>
+              <Text style={[styles.intersectionButtonText, { color: theme.text.primary }]}>
                 Después de "{intersectionData?.prevBlock?.title}"
-              </Text>
-              <Text style={styles.intersectionButtonSubtext}>
-                (Heredará color {intersectionData?.prevBlock?.color === QuadrangularTheme.red ? 'Rojo' : 
-                  intersectionData?.prevBlock?.color === QuadrangularTheme.blue ? 'Azul' : 
-                  intersectionData?.prevBlock?.color === QuadrangularTheme.yellow ? 'Amarillo' : 'Morado'})
               </Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -971,6 +1428,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: QuadrangularTheme.background.primary,
+  },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: QuadrangularTheme.background.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   centerContainer: {
     flex: 1,
@@ -1061,5 +1524,56 @@ const styles = StyleSheet.create({
     color: QuadrangularTheme.text.secondary,
     textAlign: 'center',
     marginTop: 4,
+  },
+  // Estilos para modales de gestión de motivos
+  reasonsModalHeader: {
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  reasonsModalSubtitle: {
+    fontSize: 14,
+    color: QuadrangularTheme.text.secondary,
+    textAlign: 'center',
+    marginBottom: 16,
+    lineHeight: 20,
+  },
+  reasonsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+    borderRadius: 12,
+    gap: 10,
+  },
+  reasonsButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  reasonsCancelButton: {
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  reasonsCancelButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  songNameLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: QuadrangularTheme.text.primary,
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  reasonInput: {
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 14,
+    fontSize: 15,
+    minHeight: 60,
+    textAlignVertical: 'top',
+    marginBottom: 16,
   },
 });

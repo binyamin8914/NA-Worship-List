@@ -1,6 +1,6 @@
 import React from 'react';
-import { Modal, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { QuadrangularTheme } from '../../constants/theme';
+import { Modal, View, Text, StyleSheet, TouchableOpacity, useColorScheme } from 'react-native';
+import { QuadrangularTheme, getTheme } from '../../constants/theme';
 import { MUSICAL_KEYS, KEY_DISPLAY } from './types';
 
 interface KeySelectorModalProps {
@@ -20,6 +20,9 @@ export const KeySelectorModal: React.FC<KeySelectorModalProps> = ({
   onSelectKey,
   selectionTarget,
 }) => {
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
+
   return (
     <Modal
       visible={visible}
@@ -28,8 +31,8 @@ export const KeySelectorModal: React.FC<KeySelectorModalProps> = ({
       onRequestClose={onClose}
     >
       <View style={styles.keySelectorOverlay}>
-        <View style={styles.keySelectorContent}>
-          <Text style={styles.keySelectorTitle}>
+        <View style={[styles.keySelectorContent, { backgroundColor: theme.background.secondary }]}>
+          <Text style={[styles.keySelectorTitle, { color: theme.text.primary }]}>
             {selectionTarget?.type === 'block' ? 'Tonalidad del Bloque' : 'Tonalidad de la Canción'}
           </Text>
           
@@ -37,21 +40,21 @@ export const KeySelectorModal: React.FC<KeySelectorModalProps> = ({
             {MUSICAL_KEYS.map((key, index) => (
               <TouchableOpacity
                 key={key}
-                style={styles.keyOption}
+                style={[styles.keyOption, { backgroundColor: theme.background.card, borderColor: theme.background.card }]}
                 onPress={() => onSelectKey(key)}
               >
-                <Text style={styles.keyOptionText}>{KEY_DISPLAY[index]}</Text>
-                <Text style={styles.keyOptionSubtext}>{key}</Text>
+                <Text style={[styles.keyOptionText, { color: theme.text.primary }]}>{KEY_DISPLAY[index]}</Text>
+                <Text style={[styles.keyOptionSubtext, { color: theme.text.secondary }]}>{key}</Text>
               </TouchableOpacity>
             ))}
           </View>
           
           <View style={styles.keySelectorActions}>
             <TouchableOpacity
-              style={styles.keySelectorCancel}
+              style={[styles.keySelectorCancel, { backgroundColor: theme.background.card }]}
               onPress={onClose}
             >
-              <Text style={styles.keySelectorCancelText}>Cancelar</Text>
+              <Text style={[styles.keySelectorCancelText, { color: theme.text.primary }]}>Cancelar</Text>
             </TouchableOpacity>
             {selectionTarget?.type === 'song' && (
               <TouchableOpacity

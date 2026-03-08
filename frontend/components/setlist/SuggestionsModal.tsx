@@ -1,7 +1,7 @@
 import React from 'react';
-import { Modal, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Modal, View, Text, StyleSheet, TouchableOpacity, useColorScheme } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme } from '../../constants/theme';
+import { QuadrangularTheme, getTheme } from '../../constants/theme';
 import { LibraryTab } from './LibraryTab';
 import { Song } from '../../lib/api';
 import { SetlistBlock } from './types';
@@ -50,6 +50,9 @@ export const SuggestionsModal: React.FC<SuggestionsModalProps> = ({
   suggestedTags,
   loadingSuggestedTags,
 }) => {
+  const colorScheme = useColorScheme();
+  const dynamicTheme = getTheme(colorScheme === 'dark');
+
   return (
     <Modal
       visible={visible}
@@ -57,13 +60,13 @@ export const SuggestionsModal: React.FC<SuggestionsModalProps> = ({
       transparent={false}
       onRequestClose={onClose}
     >
-      <View style={styles.modalContainer}>
+      <View style={[styles.modalContainer, { backgroundColor: dynamicTheme.background.primary }]}>
         {/* Header */}
-        <View style={styles.modalHeader}>
+        <View style={[styles.modalHeader, { backgroundColor: dynamicTheme.background.secondary, borderBottomColor: dynamicTheme.background.card }]}>
           <TouchableOpacity onPress={onClose} style={styles.modalCloseButton}>
-            <Ionicons name="close" size={26} color={QuadrangularTheme.text.primary} />
+            <Ionicons name="close" size={26} color={dynamicTheme.text.primary} />
           </TouchableOpacity>
-          <Text style={styles.modalTitle}>Agregar Canción</Text>
+          <Text style={[styles.modalTitle, { color: dynamicTheme.text.primary }]}>Agregar Canción</Text>
           <View style={{ width: 40 }} />
         </View>
 

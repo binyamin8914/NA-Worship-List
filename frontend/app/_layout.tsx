@@ -1,22 +1,29 @@
 import { Stack } from 'expo-router';
+import { useColorScheme } from 'react-native';
 import { AuthProvider } from '../contexts/AuthContext';
 import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { getTheme } from '../constants/theme';
 
 export default function RootLayout() {
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
+
   return (
-    <AuthProvider>
-      <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerStyle: {
-            backgroundColor: '#1a1a1a',
-          },
-          headerTintColor: '#fff',
-          headerTitleStyle: {
-            fontWeight: 'bold',
-          },
-        }}
-      >
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <AuthProvider>
+        <StatusBar style="auto" />
+        <Stack
+          screenOptions={{
+            headerStyle: {
+              backgroundColor: theme.background.secondary,
+            },
+            headerTintColor: theme.text.primary,
+            headerTitleStyle: {
+              fontWeight: 'bold',
+            },
+          }}
+        >
         <Stack.Screen 
           name="index" 
           options={{ 
@@ -63,5 +70,6 @@ export default function RootLayout() {
         />
       </Stack>
     </AuthProvider>
+    </GestureHandlerRootView>
   );
 }

@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, useColorScheme } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme } from '../../constants/theme';
+import { QuadrangularTheme, getTheme } from '../../constants/theme';
 import { Song } from '../../lib/api';
 import { getSongTags } from '../../lib/utils';
 
@@ -16,21 +16,24 @@ export const SongListItem: React.FC<SongListItemProps> = ({
   onPress,
   blockColor,
 }) => {
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
+
   return (
-    <TouchableOpacity style={styles.songItem} onPress={onPress}>
+    <TouchableOpacity style={[styles.songItem, { backgroundColor: theme.background.card }]} onPress={onPress}>
       <Ionicons name="musical-note" size={22} color={blockColor || QuadrangularTheme.purple} />
       <View style={styles.songItemInfo}>
-        <Text style={styles.songItemTitle} numberOfLines={1}>
+        <Text style={[styles.songItemTitle, { color: theme.text.primary }]} numberOfLines={1}>
           {song.metadata?.title || 'Sin título'}
         </Text>
-        <Text style={styles.songItemArtist} numberOfLines={1}>
+        <Text style={[styles.songItemArtist, { color: theme.text.secondary }]} numberOfLines={1}>
           {song.metadata?.artist || 'Artista desconocido'}
         </Text>
         {(song.metadata?.theme || song.metadata?.mood) && (
           <View style={styles.songTagsContainer}>
             {getSongTags(song).map((tag, i) => (
-              <View key={i} style={styles.songTag}>
-                <Text style={styles.songTagText}>{tag}</Text>
+              <View key={i} style={[styles.songTag, { backgroundColor: theme.background.secondary }]}>
+                <Text style={[styles.songTagText, { color: theme.text.secondary }]}>{tag}</Text>
               </View>
             ))}
           </View>

@@ -4,16 +4,18 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, useColorScheme } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import NetInfo from '@react-native-community/netinfo';
 import { apiClient } from '../lib/api';
-import { QuadrangularTheme } from '../constants/theme';
+import { QuadrangularTheme, getTheme } from '../constants/theme';
 
 export const OfflineStatusBanner: React.FC = () => {
   const [isOnline, setIsOnline] = useState(true);
   const [pendingCount, setPendingCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
 
   useEffect(() => {
     // Monitor connection status

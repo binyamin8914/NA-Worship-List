@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, useColorScheme } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme } from '../constants/theme';
+import { QuadrangularTheme, getTheme } from '../constants/theme';
 
 export interface CustomAlertButton {
   text: string;
@@ -26,6 +26,9 @@ export const CustomAlert: React.FC<CustomAlertProps> = ({
   icon,
   onDismiss,
 }) => {
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
+
   return (
     <Modal
       visible={visible}
@@ -34,19 +37,19 @@ export const CustomAlert: React.FC<CustomAlertProps> = ({
       onRequestClose={onDismiss}
     >
       <View style={styles.modalOverlay}>
-        <View style={styles.customAlertContent}>
+        <View style={[styles.customAlertContent, { backgroundColor: theme.background.secondary }]}>
           {icon && (
             <Ionicons name={icon as any} size={48} color={QuadrangularTheme.purple} />
           )}
-          <Text style={styles.customAlertTitle}>{title}</Text>
-          <Text style={styles.customAlertMessage}>{message}</Text>
+          <Text style={[styles.customAlertTitle, { color: theme.text.primary }]}>{title}</Text>
+          <Text style={[styles.customAlertMessage, { color: theme.text.secondary }]}>{message}</Text>
           <View style={styles.customAlertButtons}>
             {buttons.map((button, index) => (
               <TouchableOpacity
                 key={index}
                 style={[
                   styles.customAlertButton,
-                  button.style === 'cancel' && styles.customAlertButtonCancel,
+                  button.style === 'cancel' && [styles.customAlertButtonCancel, { borderColor: theme.text.disabled }],
                   button.style === 'destructive' && styles.customAlertButtonDestructive,
                 ]}
                 onPress={() => {
@@ -57,7 +60,7 @@ export const CustomAlert: React.FC<CustomAlertProps> = ({
                 <Text
                   style={[
                     styles.customAlertButtonText,
-                    button.style === 'cancel' && styles.customAlertButtonTextCancel,
+                    button.style === 'cancel' && [styles.customAlertButtonTextCancel, { color: theme.text.secondary }],
                   ]}
                 >
                   {button.text}

@@ -6,9 +6,10 @@ import {
   FlatList,
   ActivityIndicator,
   TouchableOpacity,
+  useColorScheme,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme } from '../../constants/theme';
+import { QuadrangularTheme, getTheme } from '../../constants/theme';
 import { Song } from '../../lib/api';
 import { SetlistBlock } from './types';
 import { filterSongsByQuery, getSongTags } from '../../lib/utils';
@@ -57,6 +58,9 @@ export const LibraryTab: React.FC<LibraryTabProps> = ({
   suggestedTags,
   loadingSuggestedTags,
 }) => {
+  const colorScheme = useColorScheme();
+  const dynamicTheme = getTheme(colorScheme === 'dark');
+
   // Apply mood filter first, then search filter
   let songs = librarySongs;
   
@@ -149,13 +153,13 @@ export const LibraryTab: React.FC<LibraryTabProps> = ({
       {loadingSuggestions ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={QuadrangularTheme.purple} />
-          <Text style={styles.loadingText}>Cargando biblioteca...</Text>
+          <Text style={[styles.loadingText, { color: dynamicTheme.text.secondary }]}>Cargando biblioteca...</Text>
         </View>
       ) : displaySongs.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="library-outline" size={64} color={QuadrangularTheme.text.disabled} />
-          <Text style={styles.emptyText}>No se encontraron canciones</Text>
-          <Text style={styles.emptySubtext}>
+          <Ionicons name="library-outline" size={64} color={dynamicTheme.text.disabled} />
+          <Text style={[styles.emptyText, { color: dynamicTheme.text.primary }]}>No se encontraron canciones</Text>
+          <Text style={[styles.emptySubtext, { color: dynamicTheme.text.secondary }]}>
             {searchQuery || selectedTags.length > 0
               ? 'Intenta con otros términos o quita algunos filtros'
               : 'Agrega canciones a tu biblioteca primero'}

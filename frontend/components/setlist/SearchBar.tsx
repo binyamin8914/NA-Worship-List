@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, useColorScheme } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme } from '../../constants/theme';
+import { QuadrangularTheme, getTheme } from '../../constants/theme';
 import { SetlistBlock } from './types';
 
 interface SearchBarProps {
@@ -21,21 +21,24 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   selectedTags,
   loadingAI,
 }) => {
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
+
   return (
     <View style={styles.searchRow}>
-      <View style={styles.searchContainer}>
-        <Ionicons name="search" size={20} color={QuadrangularTheme.text.secondary} />
+      <View style={[styles.searchContainer, { backgroundColor: theme.background.secondary }]}>
+        <Ionicons name="search" size={20} color={theme.text.secondary} />
         <TextInput
-          style={styles.searchInput}
+          style={[styles.searchInput, { color: theme.text.primary }]}
           placeholder="Buscar por nombre, artista, etiquetas o descripción..."
-          placeholderTextColor={QuadrangularTheme.text.disabled}
+          placeholderTextColor={theme.text.disabled}
           value={searchQuery}
           onChangeText={onSearchQueryChange}
           returnKeyType="search"
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity onPress={() => onSearchQueryChange('')}>
-            <Ionicons name="close-circle" size={20} color={QuadrangularTheme.text.secondary} />
+            <Ionicons name="close-circle" size={20} color={theme.text.secondary} />
           </TouchableOpacity>
         )}
       </View>

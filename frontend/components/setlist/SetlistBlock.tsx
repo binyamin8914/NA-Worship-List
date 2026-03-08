@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, useColorScheme } from 'react-native';
 import DraggableFlatList, { RenderItemParams } from 'react-native-draggable-flatlist';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme } from '../../constants/theme';
+import { QuadrangularTheme, getTheme } from '../../constants/theme';
 import { SetlistBlock, SetlistSong, getDisplayKey } from './types';
 
 interface SetlistBlockComponentProps {
@@ -12,6 +12,8 @@ interface SetlistBlockComponentProps {
   onOpenBlockKeySelector: (blockType: string) => void;
   onOpenSongKeySelector: (blockType: string, songIndex: number) => void;
   onReorderSongs: (blockType: string, songs: SetlistSong[]) => void;
+  onDrag?: () => void;
+  isActive?: boolean;
 }
 
 export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
@@ -21,7 +23,12 @@ export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
   onOpenBlockKeySelector,
   onOpenSongKeySelector,
   onReorderSongs,
+  onDrag,
+  isActive,
 }) => {
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
+  
   const renderSongItem = ({ item: song, getIndex, drag, isActive }: RenderItemParams<SetlistSong>) => {
           const index = getIndex();
           if (index === undefined) return null;
@@ -33,19 +40,20 @@ export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
 
           return (
             <TouchableOpacity onLongPress={drag} disabled={isActive} activeOpacity={1}>
-              <View style={[styles.songCard, isActive && styles.songCardDragging]}>
+              <View style={[styles.songCard, { backgroundColor: theme.background.card }, isActive && styles.songCardDragging]}>
                 <View style={styles.songCardHeader}>
                 <TouchableOpacity 
                   onPress={() => onOpenSongKeySelector(block.type, index)}
                   style={[
                     styles.keyButton,
+                    { backgroundColor: theme.background.primary, borderColor: theme.background.card },
                     hasCustomKey && { backgroundColor: block.color + '15', borderColor: block.color }
                   ]}
                 >
                   <Ionicons 
                     name={hasCustomKey ? "musical-notes" : "musical-note-outline"} 
                     size={hasCustomKey ? 18 : 16} 
-                    color={hasCustomKey ? block.color : QuadrangularTheme.text.secondary} 
+                    color={hasCustomKey ? block.color : theme.text.secondary} 
                   />
                   {song.customKey && (
                     <Text style={[styles.keyButtonText, { color: block.color }]}>
@@ -54,18 +62,26 @@ export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
                   )}
                 </TouchableOpacity>
                 <View style={styles.songCardInfo}>
-                  <Text style={styles.songCardTitle} numberOfLines={1}>
+                  <Text style={[styles.songCardTitle, { color: theme.text.primary }]} numberOfLines={1}>
                     {song.metadata?.title || 'Sin título'}
                   </Text>
-                  <Text style={styles.songCardArtist} numberOfLines={1}>
+                  <Text style={[styles.songCardArtist, { color: theme.text.secondary }]} numberOfLines={1}>
                     {song.metadata?.artist || 'Artista desconocido'}
                   </Text>
+                  {song.individualReason && block.useIndividualReasons && (
+                    <View style={[styles.individualReasonBadge, { backgroundColor: block.color + '20', borderColor: block.color }]}>
+                      <Ionicons name="star" size={11} color={block.color} />
+                      <Text style={[styles.individualReasonText, { color: block.color }]} numberOfLines={1}>
+                        {song.individualReason}
+                      </Text>
+                    </View>
+                  )}
                 </View>
                 <TouchableOpacity
                   style={styles.removeSongButton}
                   onPress={() => onRemoveSong(block.type, index)}
                 >
-                  <Ionicons name="close-circle" size={22} color={QuadrangularTheme.text.disabled} />
+                  <Ionicons name="close-circle" size={22} color={theme.text.disabled} />
                 </TouchableOpacity>
               </View>
 
@@ -73,10 +89,12 @@ export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
                 {displayKey && (
                   <View style={[
                     styles.metadataBadge,
+                    { backgroundColor: theme.background.primary },
                     isKeyChanged && { backgroundColor: block.color, opacity: 0.2 }
                   ]}>
                     <Text style={[
                       styles.metadataText,
+                      { color: theme.text.secondary },
                       isKeyChanged && { color: block.color, fontWeight: '700' }
                     ]}>
                       {getDisplayKey(displayKey)}
@@ -85,14 +103,14 @@ export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
                 )}
 
                 {isKeyChanged && originalKey && (
-                  <View style={styles.metadataBadge}>
-                    <Text style={styles.metadataText}>Original: {originalKey}</Text>
+                  <View style={[styles.metadataBadge, { backgroundColor: theme.background.primary }]}>
+                    <Text style={[styles.metadataText, { color: theme.text.secondary }]}>Original: {originalKey}</Text>
                   </View>
                 )}
 
                 {song.metadata?.bpm && (
-                  <View style={styles.metadataBadge}>
-                    <Text style={styles.metadataText}>{song.metadata.bpm} BPM</Text>
+                  <View style={[styles.metadataBadge, { backgroundColor: theme.background.primary }]}>
+                    <Text style={[styles.metadataText, { color: theme.text.secondary }]}>{song.metadata.bpm} BPM</Text>
                   </View>
                 )}
               </View>
@@ -102,8 +120,17 @@ export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
         };
 
   return (
-    <View style={styles.blockContainer}>
+    <View style={[styles.blockContainer, { borderColor: theme.background.card }]}>
       <View style={[styles.blockHeader, { backgroundColor: block.color }]}>
+        {onDrag && (
+          <TouchableOpacity 
+            onLongPress={onDrag}
+            style={styles.dragHandle}
+            delayLongPress={100}
+          >
+            <Ionicons name="reorder-three" size={24} color="#fff" />
+          </TouchableOpacity>
+        )}
         <Text style={styles.blockTitle}>{block.title}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           {block.blockKey && (
@@ -120,7 +147,7 @@ export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
         </View>
       </View>
 
-      <View style={styles.blockContent}>
+      <View style={[styles.blockContent, { backgroundColor: theme.background.secondary }]}>
         {block.songs.length > 0 && (
           <DraggableFlatList
             data={block.songs}
@@ -134,7 +161,7 @@ export const SetlistBlockComponent: React.FC<SetlistBlockComponentProps> = ({
         {/* Show prompt to assign block key when songs are added but no block key */}
         {block.songs.length > 0 && !block.blockKey && (
           <TouchableOpacity 
-            style={[styles.assignKeyPrompt, { borderColor: block.color }]}
+            style={[styles.assignKeyPrompt, { backgroundColor: theme.background.card, borderColor: block.color }]}
             onPress={() => onOpenBlockKeySelector(block.type)}
           >
             <Ionicons name="musical-notes-outline" size={20} color={block.color} />
@@ -173,11 +200,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
   },
+  dragHandle: {
+    marginRight: 8,
+    padding: 4,
+  },
   blockTitle: {
     fontSize: 14,
     fontWeight: 'bold',
     color: '#fff',
     letterSpacing: 0.5,
+    flex: 1,
   },
   blockCount: {
     fontSize: 13,
@@ -242,6 +274,21 @@ const styles = StyleSheet.create({
   songCardArtist: {
     fontSize: 12,
     color: QuadrangularTheme.text.secondary,
+  },
+  individualReasonBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    alignSelf: 'flex-start',
+  },
+  individualReasonText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   removeSongButton: {
     padding: 4,

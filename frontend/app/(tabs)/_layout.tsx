@@ -1,22 +1,26 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme, Texts } from '../../constants/theme';
+import { useColorScheme } from 'react-native';
+import { QuadrangularTheme, getTheme, Texts } from '../../constants/theme';
 
 export default function TabLayout() {
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
+
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: QuadrangularTheme.purple,
-        tabBarInactiveTintColor: QuadrangularTheme.text.disabled,
+        tabBarInactiveTintColor: theme.text.disabled,
         tabBarStyle: {
-          backgroundColor: QuadrangularTheme.background.secondary,
-          borderTopColor: QuadrangularTheme.background.card,
+          backgroundColor: theme.background.secondary,
+          borderTopColor: theme.background.card,
           borderTopWidth: 1,
         },
         headerStyle: {
-          backgroundColor: QuadrangularTheme.background.secondary,
+          backgroundColor: theme.background.secondary,
         },
-        headerTintColor: QuadrangularTheme.text.primary,
+        headerTintColor: theme.text.primary,
         headerTitleStyle: {
           fontWeight: 'bold',
         },

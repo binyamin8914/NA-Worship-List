@@ -37,7 +37,7 @@ export const QuadrangularTheme = {
     background: {
       primary: '#FFFFFF',
       secondary: '#F7FAFC',
-      card: '#EDF2F7',
+      card: '#E2E8F0',
     },
     text: {
       primary: '#1A202C',
@@ -110,7 +110,7 @@ export const Texts = {
     postPreaching: 'Post Predicación',
     ofrenda: 'Ofrenda',
     final: 'Canto Final',
-    others: 'Otros (Especial)',
+    others: 'Especial',
   },
   
   // Sugerencias

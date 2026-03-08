@@ -8,10 +8,12 @@ import {
   ActivityIndicator,
   Share,
   Platform,
+  SafeAreaView,
+  useColorScheme,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme, BlockColors } from '../../constants/theme';
+import { QuadrangularTheme, BlockColors, getTheme } from '../../constants/theme';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../lib/api';
 import * as Print from 'expo-print';
@@ -44,12 +46,15 @@ interface Song {
   id: string;
   metadata: SongMetadata;
   customKey?: string | null;
+  individualReason?: string | null;  // Motivo individual para canciones especiales
 }
 
 interface SetlistBlock {
   type: string;
-  title?: string;  // Título personalizado del bloque (ej: "Otros (Bautismos)")
+  title?: string;  // Título personalizado del bloque (ej: "Bautismos")
+  color?: string;  // Color asignado (camaleónico o estático)
   blockKey?: string | null;
+  useIndividualReasons?: boolean;  // Si usa motivos individuales para cada canción
   songs: Song[];
 }
 
@@ -67,7 +72,7 @@ const blockLabels: { [key: string]: string } = {
   postPreaching: 'Post Predicación',
   ofrenda: 'Ofrenda',
   final: 'Canto Final',
-  others: 'Otros (Especial)',
+  others: 'Especial',
 };
 
 export default function SetlistDetailScreen() {
@@ -75,6 +80,8 @@ export default function SetlistDetailScreen() {
   const router = useRouter();
   const { getIdToken } = useAuth();
   const { alertState, showAlert, hideAlert } = useCustomAlert();
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
   
   const [setlist, setSetlist] = useState<SetlistDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -119,7 +126,8 @@ export default function SetlistDetailScreen() {
   const generatePDFContent = () => {
     if (!setlist || !setlist.blocks_with_songs) return '';
 
-    const blockColors: { [key: string]: string } = {
+    // Colores por defecto (fallback si el bloque no tiene color guardado)
+    const defaultBlockColors: { [key: string]: string } = {
       rapidas: '#E53E3E',        // Rojo
       lentas: '#3182CE',         // Azul
       postPreaching: '#3182CE',  // Azul (igual que lentas)
@@ -134,7 +142,7 @@ export default function SetlistDetailScreen() {
       postPreaching: 'Post Predicación',
       ofrenda: 'Ofrenda',
       final: 'Canto Final',
-      others: 'Otros (Especial)',
+      others: 'Especial',
     };
 
     // Calcular total de canciones para ajustar tamaños dinámicamente
@@ -158,7 +166,8 @@ export default function SetlistDetailScreen() {
     setlist.blocks_with_songs.forEach((block) => {
       if (block.songs.length === 0) return;
       
-      const color = blockColors[block.type] || '#6B46C1';
+      // Usar el color guardado del bloque o el color por defecto según tipo
+      const color = block.color || defaultBlockColors[block.type] || '#6B46C1';
       const blockKey = block.blockKey;
       
       const displayTitle = block.title || blockLabels[block.type] || block.type;
@@ -197,6 +206,7 @@ export default function SetlistDetailScreen() {
                 ${song.metadata?.youtube_url ? `<a href="${song.metadata.youtube_url}" style="margin-left: 6px; color: ${color}; font-size: 10px; text-decoration: none; font-weight: 500;" target="_blank">ver video</a>` : ''}
               </div>
               <div style="color: #6c757d; font-size: ${artistFontSize};">${song.metadata?.artist || 'Artista desconocido'}</div>
+              ${song.individualReason ? `<div style="display: inline-block; background: ${color}20; border: 1px solid ${color}; color: ${color}; font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-top: 3px;">★ ${song.individualReason}</div>` : ''}
               ${hasKeyMismatch ? `<div style="color: ${color}; font-size: 9px; font-weight: 600; margin-top: 2px;">* Tono modificado</div>` : ''}
             </td>
             <td style="padding: ${cellPadding}; text-align: center;">
@@ -402,6 +412,9 @@ export default function SetlistDetailScreen() {
         const effectiveKey = song.customKey || block.blockKey || song.metadata?.key;
         shareText += `${index + 1}. ${song.metadata?.title || 'Sin título'}`;
         if (effectiveKey) shareText += ` - ${getDisplayKey(effectiveKey)}`;
+        if (song.individualReason && block.useIndividualReasons) {
+          shareText += ` ⭐ ${song.individualReason}`;
+        }
         shareText += '\n';
       });
     });
@@ -426,10 +439,11 @@ export default function SetlistDetailScreen() {
   const renderBlock = (block: SetlistBlock) => {
     if (block.songs.length === 0) return null;
     
-    const color = BlockColors[block.type as keyof typeof BlockColors] || QuadrangularTheme.purple;
+    // Usar el color guardado del bloque o el color por defecto según tipo
+    const color = block.color || BlockColors[block.type as keyof typeof BlockColors] || QuadrangularTheme.purple;
     
     return (
-      <View key={block.type} style={styles.block}>
+      <View key={block.type} style={[styles.block, { backgroundColor: theme.background.secondary }]}>
         <View style={[styles.blockHeader, { backgroundColor: color }]}>
           <Text style={styles.blockTitle}>{block.title || blockLabels[block.type] || block.type}</Text>
           <View style={styles.blockHeaderRight}>
@@ -452,7 +466,7 @@ export default function SetlistDetailScreen() {
           const hasKeyMismatch = customKey && block.blockKey && customKey !== block.blockKey;
           
           return (
-            <View key={index} style={styles.songItem}>
+            <View key={index} style={[styles.songItem, { borderBottomColor: theme.background.card }]}>
               <View style={[styles.songNumber, { backgroundColor: color }]}>
                 <Text style={styles.songNumberText}>{index + 1}</Text>
               </View>
@@ -465,12 +479,20 @@ export default function SetlistDetailScreen() {
                     </Text>
                   </View>
                 )}
-                <Text style={styles.songTitle} numberOfLines={1}>
+                <Text style={[styles.songTitle, { color: theme.text.primary }]} numberOfLines={1}>
                   {song.metadata?.title || 'Sin título'}
                 </Text>
-                <Text style={styles.songArtist} numberOfLines={1}>
+                <Text style={[styles.songArtist, { color: theme.text.secondary }]} numberOfLines={1}>
                   {song.metadata?.artist || 'Artista desconocido'}
                 </Text>
+                {song.individualReason && block.useIndividualReasons && (
+                  <View style={[styles.individualReasonBadge, { backgroundColor: color + '20', borderColor: color }]}>
+                    <Ionicons name="star" size={12} color={color} />
+                    <Text style={[styles.individualReasonLabel, { color: color }]} numberOfLines={1}>
+                      {song.individualReason}
+                    </Text>
+                  </View>
+                )}
                 <View style={styles.songMeta}>
                   {effectiveKey && (
                     <View style={[styles.metaBadge, { 
@@ -482,15 +504,15 @@ export default function SetlistDetailScreen() {
                     </View>
                   )}
                   {isCustom && originalKey && (
-                    <View style={[styles.metaBadge, { backgroundColor: QuadrangularTheme.background.card }]}>
-                      <Text style={[styles.metaBadgeText, { color: QuadrangularTheme.text.secondary }]}>
+                    <View style={[styles.metaBadge, { backgroundColor: theme.background.card }]}>
+                      <Text style={[styles.metaBadgeText, { color: theme.text.secondary }]}>
                         Original: {originalKey}
                       </Text>
                     </View>
                   )}
                   {song.metadata?.bpm && (
-                    <View style={[styles.metaBadge, { backgroundColor: QuadrangularTheme.background.card }]}>
-                      <Text style={[styles.metaBadgeText, { color: QuadrangularTheme.text.secondary }]}>
+                    <View style={[styles.metaBadge, { backgroundColor: theme.background.card }]}>
+                      <Text style={[styles.metaBadgeText, { color: theme.text.secondary }]}>
                         {song.metadata.bpm} BPM
                       </Text>
                     </View>
@@ -506,46 +528,46 @@ export default function SetlistDetailScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
+      <SafeAreaView style={[styles.centerContainer, { backgroundColor: theme.background.primary }]}>
         <ActivityIndicator size="large" color={QuadrangularTheme.purple} />
-      </View>
+      </SafeAreaView>
     );
   }
 
   if (!setlist) {
     return (
-      <View style={styles.centerContainer}>
+      <SafeAreaView style={[styles.centerContainer, { backgroundColor: theme.background.primary }]}>
         <Ionicons name="alert-circle" size={48} color={QuadrangularTheme.error} />
-        <Text style={styles.errorText}>Lista no encontrada</Text>
+        <Text style={[styles.errorText, { color: theme.text.secondary }]}>Lista no encontrada</Text>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Text style={styles.backBtnText}>Volver</Text>
         </TouchableOpacity>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background.primary }]}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: theme.background.primary, borderBottomColor: theme.background.card }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={QuadrangularTheme.text.primary} />
+          <Ionicons name="arrow-back" size={24} color={theme.text.primary} />
         </TouchableOpacity>
         <View style={styles.headerInfo}>
-          <Text style={styles.headerTitle} numberOfLines={1}>{setlist.name}</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>
+          <Text style={[styles.headerTitle, { color: theme.text.primary }]} numberOfLines={1}>{setlist.name}</Text>
+          <Text style={[styles.headerSubtitle, { color: theme.text.secondary }]} numberOfLines={1}>
             {setlist.theme || `${getTotalSongs()} canciones`}
           </Text>
         </View>
         <TouchableOpacity onPress={handleShare} style={styles.headerBtn}>
-          <Ionicons name="share-outline" size={22} color={QuadrangularTheme.text.primary} />
+          <Ionicons name="share-outline" size={22} color={theme.text.primary} />
         </TouchableOpacity>
       </View>
 
       {/* Content */}
       <ScrollView contentContainerStyle={styles.content}>
         {/* Date */}
-        <Text style={styles.date}>{formatDate(setlist.created_at)}</Text>
+        <Text style={[styles.date, { color: theme.text.secondary }]}>{formatDate(setlist.created_at)}</Text>
         
         {/* Blocks */}
         {setlist.blocks_with_songs.map((block) => renderBlock(block))}
@@ -575,7 +597,7 @@ export default function SetlistDetailScreen() {
         icon={alertState.icon}
         onDismiss={hideAlert}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -735,6 +757,21 @@ const styles = StyleSheet.create({
     color: '#1976D2',
     fontWeight: '600',
     flex: 1,
+  },
+  individualReasonBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    alignSelf: 'flex-start',
+  },
+  individualReasonLabel: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   exportButton: {
     flexDirection: 'row',

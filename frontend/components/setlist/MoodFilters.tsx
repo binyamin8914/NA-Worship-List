@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, useColorScheme } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme } from '../../constants/theme';
+import { QuadrangularTheme, getTheme } from '../../constants/theme';
 
 interface MoodFiltersProps {
   moodFilter: 'Fast/High-Energy' | 'Slow/Intimate' | '';
@@ -12,11 +12,15 @@ export const MoodFilters: React.FC<MoodFiltersProps> = ({
   moodFilter,
   onMoodFilterChange,
 }) => {
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
+
   return (
     <View style={styles.moodFilterContainer}>
       <TouchableOpacity
         style={[
           styles.moodFilterButton,
+          { backgroundColor: theme.background.secondary },
           moodFilter === 'Fast/High-Energy' && styles.moodFilterButtonActive
         ]}
         onPress={() => onMoodFilterChange(moodFilter === 'Fast/High-Energy' ? '' : 'Fast/High-Energy')}
@@ -24,10 +28,11 @@ export const MoodFilters: React.FC<MoodFiltersProps> = ({
         <Ionicons 
           name="flash" 
           size={18} 
-          color={moodFilter === 'Fast/High-Energy' ? '#fff' : QuadrangularTheme.text.secondary} 
+          color={moodFilter === 'Fast/High-Energy' ? '#fff' : theme.text.secondary} 
         />
         <Text style={[
           styles.moodFilterText,
+          { color: theme.text.secondary },
           moodFilter === 'Fast/High-Energy' && styles.moodFilterTextActive
         ]}>
           Rápidas
@@ -37,6 +42,7 @@ export const MoodFilters: React.FC<MoodFiltersProps> = ({
       <TouchableOpacity
         style={[
           styles.moodFilterButton,
+          { backgroundColor: theme.background.secondary },
           moodFilter === 'Slow/Intimate' && styles.moodFilterButtonActive
         ]}
         onPress={() => onMoodFilterChange(moodFilter === 'Slow/Intimate' ? '' : 'Slow/Intimate')}
@@ -44,10 +50,11 @@ export const MoodFilters: React.FC<MoodFiltersProps> = ({
         <Ionicons 
           name="heart" 
           size={18} 
-          color={moodFilter === 'Slow/Intimate' ? '#fff' : QuadrangularTheme.text.secondary} 
+          color={moodFilter === 'Slow/Intimate' ? '#fff' : theme.text.secondary} 
         />
         <Text style={[
           styles.moodFilterText,
+          { color: theme.text.secondary },
           moodFilter === 'Slow/Intimate' && styles.moodFilterTextActive
         ]}>
           Lentas

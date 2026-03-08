@@ -94,6 +94,10 @@ const segmentStyles = StyleSheet.create({
 
 export default function SetupScreen() {
   const params = useLocalSearchParams();
+  // Estados para activar/desactivar bloques principales
+  const [enableFastSongs, setEnableFastSongs] = useState(true);
+  const [enableSlowSongs, setEnableSlowSongs] = useState(true);
+  // Estados de configuración
   const [fastSongs, setFastSongs] = useState(3);
   const [slowSongs, setSlowSongs] = useState(3);
   const [offering, setOffering] = useState(false);
@@ -103,6 +107,10 @@ export default function SetupScreen() {
   const [othersCount, setOthersCount] = useState(3);
   const [othersReason, setOthersReason] = useState('');
   const [showOthersModal, setShowOthersModal] = useState(false);
+  const [showReasonTypeModal, setShowReasonTypeModal] = useState(false);
+  const [isIndividualMode, setIsIndividualMode] = useState(false);
+  const [individualReasons, setIndividualReasons] = useState<string[]>([]);
+  const [blockGeneralName, setBlockGeneralName] = useState('');
   const [theme, setTheme] = useState((params.theme as string) || '');
   const router = useRouter();
   const { alertState, showAlert, hideAlert } = useCustomAlert();
@@ -115,21 +123,36 @@ export default function SetupScreen() {
       return;
     }
 
-    if (others && !othersReason.trim()) {
+    if (others && !isIndividualMode && !othersReason.trim()) {
       showAlert(Texts.common.error, 'Por favor especifica el motivo del bloque "Otros"', [{ text: 'OK' }], 'alert-circle');
       return;
     }
 
+    if (others && isIndividualMode) {
+      if (!blockGeneralName.trim()) {
+        showAlert(Texts.common.error, 'Por favor especifica el nombre general del bloque', [{ text: 'OK' }], 'alert-circle');
+        return;
+      }
+      const emptyReasons = individualReasons.filter(r => !r || !r.trim());
+      if (emptyReasons.length > 0 || individualReasons.length === 0) {
+        showAlert(Texts.common.error, 'Por favor completa todos los motivos de las canciones especiales en el formulario', [{ text: 'OK' }], 'alert-circle');
+        return;
+      }
+    }
+
     // Guardar configuración y navegar a la vista de bloques
     const config = {
-      fastSongs,
-      slowSongs,
+      fastSongs: enableFastSongs ? fastSongs : 0,
+      slowSongs: enableSlowSongs ? slowSongs : 0,
       offering: offering ? 1 : 0,
       postPreaching: postPreaching ? 'true' : 'false',
       closingSong: closingSong ? 'true' : 'false',
       others: others ? 'true' : 'false',
       othersCount: others ? othersCount : 0,
-      othersReason: others ? othersReason : '',
+      othersReason: others ? (isIndividualMode ? '' : othersReason) : '',
+      useIndividualReasons: others && isIndividualMode ? 'true' : 'false',
+      blockGeneralName: others && isIndividualMode ? blockGeneralName : '',
+      individualReasons: others && isIndividualMode ? JSON.stringify(individualReasons) : '',
       theme,
       // Pasar canción preseleccionada si existe
       ...(params.preselectedSong && { preselectedSong: params.preselectedSong }),
@@ -187,7 +210,16 @@ export default function SetupScreen() {
           </View>
           <Switch
             value={others}
-            onValueChange={setOthers}
+            onValueChange={(value) => {
+              setOthers(value);
+              // Si se desactiva, resetear todos los estados relacionados
+              if (!value) {
+                setOthersReason('');
+                setIsIndividualMode(false);
+                setIndividualReasons([]);
+                setBlockGeneralName('');
+              }
+            }}
             trackColor={{ false: appTheme.background.card, true: QuadrangularTheme.yellow }}
             thumbColor={others ? '#fff' : appTheme.text.disabled}
             ios_backgroundColor={appTheme.background.card}
@@ -200,17 +232,49 @@ export default function SetupScreen() {
               <SegmentedControl
                 options={[1, 2, 3, 4, 5]}
                 value={othersCount}
-                onChange={setOthersCount}
+                onChange={(newCount) => {
+                  setOthersCount(newCount);
+                  // Si cambia a 1, resetear modo individual
+                  if (newCount === 1 && isIndividualMode) {
+                    setIsIndividualMode(false);
+                    setIndividualReasons([]);
+                    setBlockGeneralName('');
+                  }
+                  // Si cambia de cantidad en modo individual, ajustar array
+                  if (isIndividualMode && newCount > 1) {
+                    const currentReasons = [...individualReasons];
+                    // Si aumenta, agregar espacios vacíos
+                    while (currentReasons.length < newCount) {
+                      currentReasons.push('');
+                    }
+                    // Si disminuye, cortar el array
+                    if (currentReasons.length > newCount) {
+                      currentReasons.length = newCount;
+                    }
+                    setIndividualReasons(currentReasons);
+                  }
+                }}
                 color={QuadrangularTheme.yellow}
               />
             </View>
             <TouchableOpacity
               style={[styles.motivoButton, { backgroundColor: appTheme.background.secondary, borderColor: appTheme.background.card }]}
-              onPress={() => setShowOthersModal(true)}
+              onPress={() => {
+                // Si hay más de 1 canción, mostrar pregunta primero
+                if (othersCount > 1) {
+                  setShowReasonTypeModal(true);
+                } else {
+                  // Si solo hay 1 canción, ir directo al modal de motivo
+                  setShowOthersModal(true);
+                }
+              }}
             >
               <Ionicons name="pencil-outline" size={18} color={appTheme.text.secondary} />
-              <Text style={[styles.motivoButtonText, { color: othersReason ? appTheme.text.primary : appTheme.text.disabled }]}>
-                {othersReason || 'Motivo: Ej: "Especial", "Presentación de bebés", etc.'}
+              <Text style={[styles.motivoButtonText, { color: (isIndividualMode ? blockGeneralName : othersReason) ? appTheme.text.primary : appTheme.text.disabled }]}>
+                {isIndividualMode 
+                  ? (blockGeneralName || 'Nombre del Bloque: Ej: "Especiales", "Ministerio Jóvenes", etc.')
+                  : (othersReason || 'Motivo: Ej: "Especial Hermano Juan", "Ministerio Niños", etc.')
+                }
               </Text>
               <Ionicons name="chevron-forward" size={18} color={appTheme.text.secondary} />
             </TouchableOpacity>
@@ -220,30 +284,52 @@ export default function SetupScreen() {
 
       {/* Bloque: Canciones Rápidas */}
       <View style={[styles.compactSection, { borderBottomColor: appTheme.background.card }]}>
-        <View style={styles.blockRow}>
-          <View style={[styles.blockIndicator, { backgroundColor: BlockColors.rapidas }]} />
-          <Text style={[styles.blockTitle, { color: appTheme.text.primary }]}>{Texts.setup.fastSongs}</Text>
+        <View style={styles.blockRowSpaceBetween}>
+          <View style={styles.blockRow}>
+            <View style={[styles.blockIndicator, { backgroundColor: BlockColors.rapidas }]} />
+            <Text style={[styles.blockTitle, { color: appTheme.text.primary }]}>{Texts.setup.fastSongs}</Text>
+          </View>
+          <Switch
+            value={enableFastSongs}
+            onValueChange={setEnableFastSongs}
+            trackColor={{ false: appTheme.background.card, true: BlockColors.rapidas }}
+            thumbColor={enableFastSongs ? '#fff' : appTheme.text.disabled}
+            ios_backgroundColor={appTheme.background.card}
+          />
         </View>
-        <SegmentedControl
-          options={[1, 2, 3, 4, 5]}
-          value={fastSongs}
-          onChange={setFastSongs}
-          color={BlockColors.rapidas}
-        />
+        {enableFastSongs && (
+          <SegmentedControl
+            options={[1, 2, 3, 4, 5]}
+            value={fastSongs}
+            onChange={setFastSongs}
+            color={BlockColors.rapidas}
+          />
+        )}
       </View>
 
       {/* Bloque: Canciones Lentas */}
       <View style={[styles.compactSection, { borderBottomColor: appTheme.background.card }]}>
-        <View style={styles.blockRow}>
-          <View style={[styles.blockIndicator, { backgroundColor: BlockColors.lentas }]} />
-          <Text style={[styles.blockTitle, { color: appTheme.text.primary }]}>{Texts.setup.slowSongs}</Text>
+        <View style={styles.blockRowSpaceBetween}>
+          <View style={styles.blockRow}>
+            <View style={[styles.blockIndicator, { backgroundColor: BlockColors.lentas }]} />
+            <Text style={[styles.blockTitle, { color: appTheme.text.primary }]}>{Texts.setup.slowSongs}</Text>
+          </View>
+          <Switch
+            value={enableSlowSongs}
+            onValueChange={setEnableSlowSongs}
+            trackColor={{ false: appTheme.background.card, true: BlockColors.lentas }}
+            thumbColor={enableSlowSongs ? '#fff' : appTheme.text.disabled}
+            ios_backgroundColor={appTheme.background.card}
+          />
         </View>
-        <SegmentedControl
-          options={[1, 2, 3, 4, 5]}
-          value={slowSongs}
-          onChange={setSlowSongs}
-          color={BlockColors.lentas}
-        />
+        {enableSlowSongs && (
+          <SegmentedControl
+            options={[1, 2, 3, 4, 5]}
+            value={slowSongs}
+            onChange={setSlowSongs}
+            color={BlockColors.lentas}
+          />
+        )}
       </View>
 
       {/* Bloque: Ofrenda */}
@@ -332,36 +418,119 @@ export default function SetupScreen() {
               <View style={[styles.modalContent, { backgroundColor: appTheme.background.card }]}>
                 <View style={styles.modalHeader}>
                   <Text style={[styles.modalTitle, { color: appTheme.text.primary }]}>
-                    Motivo del Bloque Especial
+                    {isIndividualMode ? 'Configurar Canciones Especiales' : 'Motivo del Bloque Especial'}
                   </Text>
-                  <TouchableOpacity onPress={() => setShowOthersModal(false)}>
+                  <TouchableOpacity onPress={() => {
+                    setShowOthersModal(false);
+                    if (isIndividualMode) {
+                      // Reset individual mode if canceling
+                      setIsIndividualMode(false);
+                      setIndividualReasons([]);
+                      setBlockGeneralName('');
+                    }
+                  }}>
                     <Ionicons name="close" size={28} color={appTheme.text.secondary} />
                   </TouchableOpacity>
                 </View>
 
-                <Text style={[styles.modalSubtitle, { color: appTheme.text.secondary }]}>
-                  Describe el propósito de este bloque especial
-                </Text>
+                {!isIndividualMode ? (
+                  <>
+                    <Text style={[styles.modalSubtitle, { color: appTheme.text.secondary }]}>
+                      Describe el propósito de este bloque especial
+                    </Text>
 
-                <TextInput
-                  style={[styles.modalInput, {
-                    backgroundColor: appTheme.background.secondary,
-                    color: appTheme.text.primary,
-                    borderColor: appTheme.background.card,
-                  }]}
-                  placeholder='Ej: "Especial de Navidad", "Presentación de bebés", etc.'
-                  placeholderTextColor={appTheme.text.disabled}
-                  value={othersReason}
-                  onChangeText={setOthersReason}
-                  multiline
-                  numberOfLines={3}
-                  maxLength={100}
-                  autoFocus
-                />
+                    <TextInput
+                      style={[styles.modalInput, {
+                        backgroundColor: appTheme.background.secondary,
+                        color: appTheme.text.primary,
+                        borderColor: appTheme.background.card,
+                      }]}
+                      placeholder='Ej: "Especial Hermano Juan", "Ministerio Niños", etc.'
+                      placeholderTextColor={appTheme.text.disabled}
+                      value={othersReason}
+                      onChangeText={setOthersReason}
+                      multiline
+                      numberOfLines={3}
+                      maxLength={100}
+                      autoFocus
+                    />
+                  </>
+                ) : (
+                  <ScrollView 
+                    style={{ maxHeight: 400 }}
+                    showsVerticalScrollIndicator={true}
+                  >
+                    <Text style={[styles.modalSubtitle, { color: appTheme.text.secondary }]}>
+                      Configura el nombre del bloque y el motivo de cada canción
+                    </Text>
+
+                    <Text style={[styles.inputLabel, { color: appTheme.text.primary, marginTop: 16 }]}>
+                      Nombre General del Bloque:
+                    </Text>
+                    <TextInput
+                      style={[styles.modalInput, {
+                        backgroundColor: appTheme.background.secondary,
+                        color: appTheme.text.primary,
+                        borderColor: appTheme.background.card,
+                        marginTop: 4,
+                        minHeight: 50,
+                      }]}
+                      placeholder='Ej: "Especiales", "Ministerio", "Invitados"'
+                      placeholderTextColor={appTheme.text.disabled}
+                      value={blockGeneralName}
+                      onChangeText={setBlockGeneralName}
+                      maxLength={50}
+                      autoFocus
+                    />
+
+                    {Array.from({ length: othersCount }, (_, index) => (
+                      <View key={index}>
+                        <Text style={[styles.inputLabel, { color: appTheme.text.primary, marginTop: 16 }]}>
+                          Motivo Canción {index + 1}:
+                        </Text>
+                        <TextInput
+                          style={[styles.modalInput, {
+                            backgroundColor: appTheme.background.secondary,
+                            color: appTheme.text.primary,
+                            borderColor: appTheme.background.card,
+                            marginTop: 4,
+                            minHeight: 50,
+                          }]}
+                          placeholder={`Ej: "Especial Hermana Ana", "Ministerio Jóvenes"`}
+                          placeholderTextColor={appTheme.text.disabled}
+                          value={individualReasons[index] || ''}
+                          onChangeText={(text) => {
+                            const newReasons = [...individualReasons];
+                            newReasons[index] = text;
+                            setIndividualReasons(newReasons);
+                          }}
+                          maxLength={100}
+                        />
+                      </View>
+                    ))}
+                  </ScrollView>
+                )}
 
                 <TouchableOpacity
                   style={[styles.modalButton, { backgroundColor: QuadrangularTheme.yellow }]}
-                  onPress={() => setShowOthersModal(false)}
+                  onPress={() => {
+                    if (isIndividualMode) {
+                      // Validar que estén completos
+                      if (!blockGeneralName.trim()) {
+                        showAlert(Texts.common.error, 'Por favor ingresa el nombre general del bloque', [{ text: 'OK' }], 'alert-circle');
+                        return;
+                      }
+                      const emptyReasons = individualReasons.filter(r => !r || !r.trim());
+                      if (emptyReasons.length > 0) {
+                        showAlert(Texts.common.error, 'Por favor completa todos los campos de motivos', [{ text: 'OK' }], 'alert-circle');
+                        return;
+                      }
+                      setShowOthersModal(false);
+                    } else {
+                      // En modo normal simplemente cerrar
+                      setShowOthersModal(false);
+                    }
+                  }}
                 >
                   <Text style={styles.modalButtonText}>Confirmar</Text>
                 </TouchableOpacity>
@@ -369,6 +538,70 @@ export default function SetupScreen() {
             </TouchableOpacity>
           </TouchableOpacity>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Modal para elegir tipo de motivo (mismo para todas o individual) */}
+      <Modal
+        visible={showReasonTypeModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowReasonTypeModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowReasonTypeModal(false)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modalContent}>
+              <Text style={styles.modalTitle}>Configuración de Motivos</Text>
+              <Text style={styles.modalSubtitle}>
+                ¿Desea que todas las canciones tengan el mismo motivo o asignar motivos distintos?
+              </Text>
+
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: QuadrangularTheme.yellow, marginTop: 20 }]}
+                onPress={() => {
+                  // Desactivar modo individual
+                  setIsIndividualMode(false);
+                  setIndividualReasons([]);
+                  setBlockGeneralName('');
+                  setShowReasonTypeModal(false);
+                  // Abrir modal normal para ingresar motivo
+                  setTimeout(() => setShowOthersModal(true), 300);
+                }}
+              >
+                <Text style={styles.modalButtonText}>Mismo Motivo para todas</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: QuadrangularTheme.green, marginTop: 12 }]}
+                onPress={() => {
+                  setShowReasonTypeModal(false);
+                  // Activar modo individual e inicializar array de motivos
+                  setIsIndividualMode(true);
+                  setIndividualReasons(Array(othersCount).fill(''));
+                  // Re-abrir modal de Otros en modo individual
+                  setTimeout(() => setShowOthersModal(true), 300);
+                }}
+              >
+                <Text style={styles.modalButtonText}>Motivos Distintos</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: QuadrangularTheme.dark.background.card, marginTop: 12 }]}
+                onPress={() => setShowReasonTypeModal(false)}
+              >
+                <Text style={[styles.modalButtonText, { color: QuadrangularTheme.dark.text.secondary }]}>
+                  Cancelar
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
     </ScrollView>
   );
@@ -549,5 +782,10 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 4,
   },
 });

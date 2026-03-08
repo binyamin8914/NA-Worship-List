@@ -6,10 +6,11 @@ import {
   StyleSheet, 
   TouchableOpacity, 
   TextInput, 
-  ActivityIndicator 
+  ActivityIndicator,
+  useColorScheme
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme } from '../../constants/theme';
+import { QuadrangularTheme, getTheme } from '../../constants/theme';
 
 interface SaveModalProps {
   visible: boolean;
@@ -28,6 +29,9 @@ export const SaveModal: React.FC<SaveModalProps> = ({
   listName,
   onChangeListName,
 }) => {
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
+
   return (
     <Modal
       visible={visible}
@@ -36,17 +40,17 @@ export const SaveModal: React.FC<SaveModalProps> = ({
       onRequestClose={onClose}
     >
       <View style={styles.saveModalOverlay}>
-        <View style={styles.saveModalContent}>
+        <View style={[styles.saveModalContent, { backgroundColor: theme.background.secondary }]}>
           <Ionicons name="save" size={48} color={QuadrangularTheme.purple} />
-          <Text style={styles.saveModalTitle}>Guardar Lista</Text>
-          <Text style={styles.saveModalSubtitle}>
+          <Text style={[styles.saveModalTitle, { color: theme.text.primary }]}>Guardar Lista</Text>
+          <Text style={[styles.saveModalSubtitle, { color: theme.text.secondary }]}>
             Dale un nombre a tu lista de adoración
           </Text>
           
           <TextInput
-            style={styles.saveModalInput}
+            style={[styles.saveModalInput, { backgroundColor: theme.background.card, borderColor: theme.background.card, color: theme.text.primary }]}
             placeholder="Ej: Culto Domingo 16 Feb"
-            placeholderTextColor={QuadrangularTheme.text.disabled}
+            placeholderTextColor={theme.text.disabled}
             value={listName}
             onChangeText={onChangeListName}
             autoFocus
@@ -54,10 +58,10 @@ export const SaveModal: React.FC<SaveModalProps> = ({
           
           <View style={styles.saveModalButtons}>
             <TouchableOpacity
-              style={[styles.saveModalButton, styles.saveModalButtonCancel]}
+              style={[styles.saveModalButton, styles.saveModalButtonCancel, { backgroundColor: theme.background.card }]}
               onPress={onClose}
             >
-              <Text style={styles.saveModalButtonTextCancel}>Cancelar</Text>
+              <Text style={[styles.saveModalButtonTextCancel, { color: theme.text.primary }]}>Cancelar</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.saveModalButton, styles.saveModalButtonConfirm]}

@@ -2,6 +2,7 @@ import { Song } from '../../lib/api';
 
 export interface SetlistSong extends Song {
   customKey?: string | null; // Override key for this song in setlist
+  individualReason?: string | null; // Individual reason/motivo for this song (used in "Otros" block)
 }
 
 export interface SetlistBlock {
@@ -11,6 +12,7 @@ export interface SetlistBlock {
   songs: SetlistSong[];
   maxSongs: number;
   blockKey?: string | null; // Block-level key
+  useIndividualReasons?: boolean; // If true, each song has its own reason (for "others" block)
 }
 
 export interface YouTubeVideo {

@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet, useColorScheme } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme } from '../../constants/theme';
+import { QuadrangularTheme, getTheme } from '../../constants/theme';
 import { SetlistBlock } from './types';
 
 interface TagChipsRowProps {
@@ -21,6 +21,9 @@ export const TagChipsRow: React.FC<TagChipsRowProps> = ({
   loadingSuggestedTags,
   searchQuery,
 }) => {
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
+
   return (
     <View style={styles.tagsSection}>
       <ScrollView 
@@ -31,7 +34,7 @@ export const TagChipsRow: React.FC<TagChipsRowProps> = ({
         {loadingSuggestedTags ? (
           <View style={styles.tagsLoadingContainer}>
             <ActivityIndicator size="small" color={QuadrangularTheme.purple} />
-            <Text style={styles.tagsLoadingText}>Cargando etiquetas...</Text>
+            <Text style={[styles.tagsLoadingText, { color: theme.text.secondary }]}>Cargando etiquetas...</Text>
           </View>
         ) : suggestedTags.length > 0 ? (
           suggestedTags.map((tag, index) => {
@@ -41,6 +44,7 @@ export const TagChipsRow: React.FC<TagChipsRowProps> = ({
                 key={`${tag}-${index}`}
                 style={[
                   styles.tagChip,
+                  { backgroundColor: theme.background.secondary, borderColor: theme.background.card },
                   isSelected && { 
                     backgroundColor: currentBlock?.color || QuadrangularTheme.purple,
                     borderColor: currentBlock?.color || QuadrangularTheme.purple,
@@ -50,6 +54,7 @@ export const TagChipsRow: React.FC<TagChipsRowProps> = ({
               >
                 <Text style={[
                   styles.tagChipText,
+                  { color: theme.text.secondary },
                   isSelected && styles.tagChipTextSelected
                 ]}>
                   {tag}
@@ -61,7 +66,7 @@ export const TagChipsRow: React.FC<TagChipsRowProps> = ({
             );
           })
         ) : (
-          <Text style={styles.noTagsText}>
+          <Text style={[styles.noTagsText, { color: theme.text.disabled }]}>
             {searchQuery ? 'Escribe para ver etiquetas relacionadas' : 'No hay etiquetas disponibles'}
           </Text>
         )}

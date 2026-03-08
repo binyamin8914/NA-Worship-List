@@ -85,15 +85,16 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScrollView style={styles.container}>
-      {/* Header con avatar con inicial */}
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: theme.background.primary }]}>
+      <ScrollView>
+        {/* Header con avatar con inicial */}
+        <View style={[styles.header, { backgroundColor: theme.background.secondary, borderBottomColor: theme.background.card }]}>
         <View style={styles.avatarContainer}>
           <Text style={styles.avatarInitial}>{getInitial()}</Text>
         </View>
-        <Text style={styles.displayName}>{displayName}</Text>
+        <Text style={[styles.displayName, { color: theme.text.primary }]}>{displayName}</Text>
         <TouchableOpacity
-          style={styles.editProfileButton}
+          style={[styles.editProfileButton, { backgroundColor: theme.background.card }]}
           onPress={() => setShowEditModal(true)}
         >
           <Ionicons name="create-outline" size={18} color={QuadrangularTheme.purple} />
@@ -103,13 +104,13 @@ export default function ProfileScreen() {
 
       {/* Conexión YouTube Playlists */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Importar Canciones</Text>
-        <View style={styles.connectionCard}>
+          <Text style={[styles.sectionTitle, { color: theme.text.primary }]}>Importar Canciones</Text>
+          <View style={[styles.connectionCard, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
           <View style={[styles.connectionIcon, { backgroundColor: '#FF0000' }]}>
             <Ionicons name="logo-youtube" size={28} color="#fff" />
           </View>
           <View style={styles.connectionInfo}>
-            <Text style={styles.connectionTitle}>YouTube</Text>
+            <Text style={[styles.connectionTitle, { color: theme.text.primary }]}>YouTube</Text>
             <Text style={styles.connectionSubtitle}>
               ✓ Importación por link habilitada
             </Text>
@@ -123,10 +124,10 @@ export default function ProfileScreen() {
 
       {/* Acerca de la App */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Acerca de la App</Text>
-        <View style={styles.infoCard}>
-          <Text style={styles.infoText}>
-            <Text style={styles.infoTextBold}>Worship List</Text> te ayuda a crear listas de adoración
+          <Text style={[styles.sectionTitle, { color: theme.text.primary }]}>Acerca de la App</Text>
+          <View style={[styles.infoCard, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
+            <Text style={[styles.infoText, { color: theme.text.secondary }]}>
+              <Text style={[styles.infoTextBold, { color: theme.text.primary }]}>Worship List</Text> te ayuda a crear listas de adoración
             dinámicas usando IA para analizar canciones desde YouTube.{'\n\n'}
             La app analiza tonalidades, velocidad (BPM), y genera etiquetas inteligentes
             para organizar tu repertorio. Crea listados por bloques (Rápidas, Lentas, Ofrenda, Final)
@@ -137,51 +138,51 @@ export default function ProfileScreen() {
 
       {/* Características */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Características</Text>
+        <Text style={[styles.sectionTitle, { color: theme.text.primary }]}>Características</Text>
         
-        <View style={styles.featureCard}>
+        <View style={[styles.featureCard, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
           <View style={[styles.featureIcon, { backgroundColor: QuadrangularTheme.purple }]}>
             <Ionicons name="musical-notes" size={24} color="#fff" />
           </View>
           <View style={styles.featureInfo}>
-            <Text style={styles.featureTitle}>Análisis con IA</Text>
-            <Text style={styles.featureText}>
+            <Text style={[styles.featureTitle, { color: theme.text.primary }]}>Análisis con IA</Text>
+            <Text style={[styles.featureText, { color: theme.text.secondary }]}>
               Gemini analiza las canciones para extraer tono, BPM, tema y etiquetas
             </Text>
           </View>
         </View>
 
-        <View style={styles.featureCard}>
+        <View style={[styles.featureCard, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
           <View style={[styles.featureIcon, { backgroundColor: QuadrangularTheme.blue }]}>
             <Ionicons name="search" size={24} color="#fff" />
           </View>
           <View style={styles.featureInfo}>
-            <Text style={styles.featureTitle}>Búsqueda Inteligente</Text>
-            <Text style={styles.featureText}>
+            <Text style={[styles.featureTitle, { color: theme.text.primary }]}>Búsqueda Inteligente</Text>
+            <Text style={[styles.featureText, { color: theme.text.secondary }]}>
               Busca por etiquetas, tono, nombre o artista. La IA sugiere basado en el tema
             </Text>
           </View>
         </View>
 
-        <View style={styles.featureCard}>
+        <View style={[styles.featureCard, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
           <View style={[styles.featureIcon, { backgroundColor: QuadrangularTheme.red }]}>
             <Ionicons name="cloud-upload" size={24} color="#fff" />
           </View>
           <View style={styles.featureInfo}>
-            <Text style={styles.featureTitle}>Importación Flexible</Text>
-            <Text style={styles.featureText}>
+            <Text style={[styles.featureTitle, { color: theme.text.primary }]}>Importación Flexible</Text>
+            <Text style={[styles.featureText, { color: theme.text.secondary }]}>
               Carga individual o masiva desde YouTube. Vincula playlists para sincronizar
             </Text>
           </View>
         </View>
 
-        <View style={styles.featureCard}>
+        <View style={[styles.featureCard, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
           <View style={[styles.featureIcon, { backgroundColor: QuadrangularTheme.yellow }]}>
             <Ionicons name="document-text" size={24} color="#fff" />
           </View>
           <View style={styles.featureInfo}>
-            <Text style={styles.featureTitle}>Exportar a PDF</Text>
-            <Text style={styles.featureText}>
+            <Text style={[styles.featureTitle, { color: theme.text.primary }]}>Exportar a PDF</Text>
+            <Text style={[styles.featureText, { color: theme.text.secondary }]}>
               Genera PDFs con bloques, tonos y cambios para compartir con tu equipo
             </Text>
           </View>
@@ -190,54 +191,54 @@ export default function ProfileScreen() {
 
       {/* Simbología Cuadrangular (Colores) */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Significado de Colores</Text>
-        <Text style={styles.sectionDescription}>
+        <Text style={[styles.sectionTitle, { color: theme.text.primary }]}>Significado de Colores</Text>
+        <Text style={[styles.sectionDescription, { color: theme.text.secondary }]}>
           Los colores de los bloques representan el Evangelio Cuadrangular:
         </Text>
         
-        <View style={styles.symbolCard}>
+        <View style={[styles.symbolCard, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
           <View style={[styles.symbolIcon, { backgroundColor: BlockColors.rapidas }]} />
           <View style={styles.symbolInfo}>
-            <Text style={styles.symbolTitle}>Rojo - Jesucristo Salvador</Text>
-            <Text style={styles.symbolText}>Canciones Rápidas de Salvación y Victoria</Text>
+            <Text style={[styles.symbolTitle, { color: theme.text.primary }]}>Rojo - Jesucristo Salvador</Text>
+            <Text style={[styles.symbolText, { color: theme.text.secondary }]}>Canciones Rápidas de Salvación y Victoria</Text>
           </View>
         </View>
         
-        <View style={styles.symbolCard}>
+        <View style={[styles.symbolCard, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
           <View style={[styles.symbolIcon, { backgroundColor: BlockColors.ofrenda }]} />
           <View style={styles.symbolInfo}>
-            <Text style={styles.symbolTitle}>Amarillo - Jesucristo Bautizador</Text>
-            <Text style={styles.symbolText}>Momento de Ofrenda y Gratitud</Text>
+            <Text style={[styles.symbolTitle, { color: theme.text.primary }]}>Amarillo - Jesucristo Bautizador</Text>
+            <Text style={[styles.symbolText, { color: theme.text.secondary }]}>Momento de Ofrenda y Gratitud</Text>
           </View>
         </View>
         
-        <View style={styles.symbolCard}>
+        <View style={[styles.symbolCard, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
           <View style={[styles.symbolIcon, { backgroundColor: BlockColors.lentas }]} />
           <View style={styles.symbolInfo}>
-            <Text style={styles.symbolTitle}>Azul - Jesucristo Sanador</Text>
-            <Text style={styles.symbolText}>Canciones Lentas de Adoración Íntima</Text>
+            <Text style={[styles.symbolTitle, { color: theme.text.primary }]}>Azul - Jesucristo Sanador</Text>
+            <Text style={[styles.symbolText, { color: theme.text.secondary }]}>Canciones Lentas de Adoración Íntima</Text>
           </View>
         </View>
         
-        <View style={styles.symbolCard}>
+        <View style={[styles.symbolCard, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
           <View style={[styles.symbolIcon, { backgroundColor: BlockColors.final }]} />
           <View style={styles.symbolInfo}>
-            <Text style={styles.symbolTitle}>Morado - Jesucristo Rey que Viene</Text>
-            <Text style={styles.symbolText}>Canción Final de Envío</Text>
+            <Text style={[styles.symbolTitle, { color: theme.text.primary }]}>Morado - Jesucristo Rey que Viene</Text>
+            <Text style={[styles.symbolText, { color: theme.text.secondary }]}>Canción Final de Envío</Text>
           </View>
         </View>
       </View>
 
       {/* Botón de Cerrar Sesión */}
-      <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
+      <TouchableOpacity style={[styles.signOutButton, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]} onPress={handleSignOut}>
         <Ionicons name="log-out-outline" size={20} color={QuadrangularTheme.error} />
-        <Text style={styles.signOutText}>Cerrar Sesión</Text>
+        <Text style={[styles.signOutText, { color: QuadrangularTheme.error }]}>Cerrar Sesión</Text>
       </TouchableOpacity>
 
       {/* Footer */}
       <View style={styles.footer}>
-        <Text style={styles.footerText}>Worship List App</Text>
-        <Text style={styles.footerText}>Tema Cuadrangular v2.0</Text>
+        <Text style={[styles.footerText, { color: theme.text.disabled }]}>Worship List App</Text>
+        <Text style={[styles.footerText, { color: theme.text.disabled }]}>Tema Cuadrangular v2.0</Text>
       </View>
 
       {/* Modal de Edición de Perfil */}
@@ -248,27 +249,27 @@ export default function ProfileScreen() {
         onRequestClose={() => setShowEditModal(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Editar Perfil</Text>
+          <View style={[styles.modalContent, { backgroundColor: theme.background.secondary }]}>
+            <Text style={[styles.modalTitle, { color: theme.text.primary }]}>Editar Perfil</Text>
             
-            <Text style={styles.inputLabel}>Nombre de Usuario</Text>
+            <Text style={[styles.inputLabel, { color: theme.text.secondary }]}>Nombre de Usuario</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: theme.background.card, borderColor: theme.background.card, color: theme.text.primary }]}
               placeholder="Ingresa tu nombre"
-              placeholderTextColor={QuadrangularTheme.text.disabled}
+              placeholderTextColor={theme.text.disabled}
               value={editingName}
               onChangeText={setEditingName}
             />
             
             <View style={styles.modalButtons}>
               <TouchableOpacity
-                style={[styles.modalButton, styles.modalButtonCancel]}
+                style={[styles.modalButton, styles.modalButtonCancel, { backgroundColor: theme.background.card }]}
                 onPress={() => {
                   setEditingName(displayName);
                   setShowEditModal(false);
                 }}
               >
-                <Text style={styles.modalButtonTextCancel}>Cancelar</Text>
+                <Text style={[styles.modalButtonTextCancel, { color: theme.text.secondary }]}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalButton, styles.modalButtonConfirm]}
@@ -289,7 +290,8 @@ export default function ProfileScreen() {
         icon={alertState.icon}
         onDismiss={hideAlert}
       />
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

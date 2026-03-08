@@ -9,6 +9,7 @@ import {
   Platform,
   ActivityIndicator,
   useColorScheme,
+  SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
@@ -70,19 +71,20 @@ export default function SignupScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={[styles.container, { backgroundColor: theme.background.primary }]}
-    >
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <Ionicons name="musical-notes" size={64} color={QuadrangularTheme.purple} />
-          <Text style={[styles.title, { color: theme.text.primary }]}>Create Account</Text>
-          <Text style={[styles.subtitle, { color: theme.text.secondary }]}>Join Worship Architect</Text>
-        </View>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background.primary }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardView}
+      >
+        <View style={styles.content}>
+          <View style={styles.header}>
+            <Ionicons name="musical-notes" size={64} color={QuadrangularTheme.purple} />
+            <Text style={[styles.title, { color: theme.text.primary }]}>Create Account</Text>
+            <Text style={[styles.subtitle, { color: theme.text.secondary }]}>Join Worship Architect</Text>
+          </View>
 
-        <View style={styles.form}>
-          <View style={[styles.inputContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
+          <View style={styles.form}>
+            <View style={[styles.inputContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
             <Ionicons name="mail-outline" size={20} color={theme.text.secondary} style={styles.inputIcon} />
             <TextInput
               style={[styles.input, { color: theme.text.primary }]}
@@ -119,43 +121,47 @@ export default function SignupScreen() {
               secureTextEntry
               autoCapitalize="none"
             />
-          </View>
+            </View>
 
-          <TouchableOpacity
-            style={[styles.button, loading && styles.buttonDisabled]}
-            onPress={handleSignup}
-            disabled={loading}
-          >
+            <TouchableOpacity
+              style={[styles.button, loading && styles.buttonDisabled]}
+              onPress={handleSignup}
+              disabled={loading}
+            >
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
               <Text style={styles.buttonText}>Create Account</Text>
-            )}
-          </TouchableOpacity>
-
-          <View style={styles.footer}>
-            <Text style={[styles.footerText, { color: theme.text.secondary }]}>Already have an account? </Text>
-            <TouchableOpacity onPress={() => router.back()}>
-              <Text style={styles.linkText}>Sign In</Text>
+              )}
             </TouchableOpacity>
+
+            <View style={styles.footer}>
+              <Text style={[styles.footerText, { color: theme.text.secondary }]}>Already have an account? </Text>
+              <TouchableOpacity onPress={() => router.back()}>
+                <Text style={styles.linkText}>Sign In</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
-      </View>
 
-      <CustomAlert
-        visible={alertState.visible}
-        title={alertState.title}
-        message={alertState.message}
-        buttons={alertState.buttons}
-        icon={alertState.icon}
-        onDismiss={hideAlert}
-      />
-    </KeyboardAvoidingView>
+        <CustomAlert
+          visible={alertState.visible}
+          title={alertState.title}
+          message={alertState.message}
+          buttons={alertState.buttons}
+          icon={alertState.icon}
+          onDismiss={hideAlert}
+        />
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
+  },
+  keyboardView: {
     flex: 1,
   },
   content: {

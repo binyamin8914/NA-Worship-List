@@ -161,13 +161,13 @@ export default function PlannerScreen() {
 
     return (
       <TouchableOpacity
-        style={styles.setlistCard}
+        style={[styles.setlistCard, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}
         onPress={() => handleViewSetlist(item.id)}
         onLongPress={() => handleDeleteSetlist(item.id, item.name)}
       >
         <View style={styles.cardContent}>
-          <Text style={styles.cardTitle} numberOfLines={1}>{item.name}</Text>
-          <Text style={styles.cardTheme} numberOfLines={1}>
+          <Text style={[styles.cardTitle, { color: theme.text.primary }]} numberOfLines={1}>{item.name}</Text>
+          <Text style={[styles.cardTheme, { color: theme.text.secondary }]} numberOfLines={1}>
             {item.theme || 'Sin tema'}
           </Text>
           
@@ -200,14 +200,14 @@ export default function PlannerScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
+      <View style={[styles.centerContainer, { backgroundColor: theme.background.primary }]}>
         <ActivityIndicator size="large" color={QuadrangularTheme.purple} />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.background.primary }]}>
       <OfflineStatusBanner />
 
       <TouchableOpacity
@@ -220,9 +220,9 @@ export default function PlannerScreen() {
 
       {setlists.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="list" size={64} color={QuadrangularTheme.text.disabled} />
-          <Text style={styles.emptyText}>No hay listas aún</Text>
-          <Text style={styles.emptySubtext}>
+          <Ionicons name="list" size={64} color={theme.text.disabled} />
+          <Text style={[styles.emptyText, { color: theme.text.primary }]}>No hay listas aún</Text>
+          <Text style={[styles.emptySubtext, { color: theme.text.secondary }]}>
             Crea tu primera lista de adoración
           </Text>
         </View>

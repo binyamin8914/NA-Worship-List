@@ -2,9 +2,9 @@
  * Custom Alert Modal Component
  */
 import React from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, StyleSheet, useColorScheme } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { QuadrangularTheme } from '../../constants/theme';
+import { QuadrangularTheme, getTheme } from '../../constants/theme';
 
 interface AlertButton {
   text: string;
@@ -29,17 +29,20 @@ export function CustomAlertModal({
   icon,
   onClose,
 }: CustomAlertModalProps) {
+  const colorScheme = useColorScheme();
+  const theme = getTheme(colorScheme === 'dark');
+
   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.alertOverlay}>
-        <View style={styles.alertContainer}>
+        <View style={[styles.alertContainer, { backgroundColor: theme.background.secondary }]}>
           {icon && (
             <View style={styles.alertIconContainer}>
               <Ionicons name={icon as any} size={48} color={QuadrangularTheme.purple} />
             </View>
           )}
-          <Text style={styles.alertTitle}>{title}</Text>
-          <Text style={styles.alertMessage}>{message}</Text>
+          <Text style={[styles.alertTitle, { color: theme.text.primary }]}>{title}</Text>
+          <Text style={[styles.alertMessage, { color: theme.text.secondary }]}>{message}</Text>
           <View style={styles.alertButtonsContainer}>
             {buttons.map((button, index) => (
               <TouchableOpacity
@@ -47,7 +50,7 @@ export function CustomAlertModal({
                 style={[
                   styles.alertButton,
                   button.style === 'destructive' && styles.alertButtonDestructive,
-                  button.style === 'cancel' && styles.alertButtonCancel,
+                  button.style === 'cancel' && [styles.alertButtonCancel, { backgroundColor: theme.background.card }],
                 ]}
                 onPress={() => {
                   if (button.onPress) {
@@ -60,7 +63,7 @@ export function CustomAlertModal({
                   style={[
                     styles.alertButtonText,
                     button.style === 'destructive' && styles.alertButtonTextDestructive,
-                    button.style === 'cancel' && styles.alertButtonTextCancel,
+                    button.style === 'cancel' && [styles.alertButtonTextCancel, { color: theme.text.primary }],
                   ]}
                 >
                   {button.text}

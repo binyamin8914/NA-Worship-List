@@ -22,6 +22,7 @@ import { QuadrangularTheme, Texts, BlockColors, getTheme } from '../../constants
 import { ImportProgressModal } from '../../components/ImportProgressModal';
 import { OfflineStatusBanner } from '../../components/OfflineStatusBanner';
 import { DebugLogger } from '../../components/DebugLogger';
+import { CustomAlert } from '../../components/CustomAlert';
 
 type ImportTab = 'individual' | 'bulk';
 type BulkImportMode = 'add_only' | 'link';
@@ -817,15 +818,15 @@ export default function LibraryScreen() {
   // Render function for individual/queue import tab
   const renderIndividualTab = () => (
     <View style={styles.tabPane}>
-      <Text style={styles.tabDescription}>
+      <Text style={[styles.tabDescription, { color: theme.text.secondary }]}>
         Pega el enlace de YouTube de la canción que deseas agregar a tu biblioteca
       </Text>
-      <View style={styles.inputContainer}>
+      <View style={[styles.inputContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
         <Ionicons name="logo-youtube" size={20} color="#ff0000" style={styles.inputIcon} />
         <TextInput
-          style={styles.input}
+          style={[styles.input, { color: theme.text.primary }]}
           placeholder="https://youtube.com/watch?v=..."
-          placeholderTextColor={QuadrangularTheme.text.disabled}
+          placeholderTextColor={theme.text.disabled}
           value={youtubeUrl}
           onChangeText={setYoutubeUrl}
           autoCapitalize="none"
@@ -839,16 +840,16 @@ export default function LibraryScreen() {
         disabled={!youtubeUrl || importing}
       >
         <Ionicons name="add-circle-outline" size={24} color={QuadrangularTheme.purple} />
-        <Text style={styles.addToQueueButtonText}>Agregar a Cola</Text>
+        <Text style={[styles.addToQueueButtonText, { color: QuadrangularTheme.purple }]}>Agregar a Cola</Text>
       </TouchableOpacity>
 
       {/* Queue Display */}
       {urlQueue.length > 0 && (
-        <View style={styles.queueContainer}>
-          <Text style={styles.queueTitle}>Cola de Importación ({urlQueue.length})</Text>
+        <View style={[styles.queueContainer, { backgroundColor: theme.background.secondary }]}>
+          <Text style={[styles.queueTitle, { color: theme.text.primary }]}>Cola de Importación ({urlQueue.length})</Text>
           {urlQueue.map((url, index) => (
-            <View key={index} style={styles.queueItem}>
-              <Text style={styles.queueItemText} numberOfLines={1}>
+            <View key={index} style={[styles.queueItem, { backgroundColor: theme.background.card }]}>
+              <Text style={[styles.queueItemText, { color: theme.text.primary }]} numberOfLines={1}>
                 {index + 1}. {url}
               </Text>
               <TouchableOpacity
@@ -880,7 +881,7 @@ export default function LibraryScreen() {
         </TouchableOpacity>
       )}
 
-      <Text style={styles.helpText}>
+      <Text style={[styles.helpText, { color: theme.text.secondary }]}>
         💡 Agrega múltiples URLs a la cola antes de importar
       </Text>
     </View>
@@ -889,18 +890,18 @@ export default function LibraryScreen() {
   // Render function for bulk/playlist import tab
   const renderBulkTab = () => (
     <View style={styles.tabPane}>
-      <Text style={styles.tabDescription}>
+      <Text style={[styles.tabDescription, { color: theme.text.secondary }]}>
         Importa todas las canciones de una playlist de YouTube
       </Text>
-      <Text style={[styles.helpText, { marginBottom: 12, marginTop: 4 }]}>
+      <Text style={[styles.helpText, { marginBottom: 12, marginTop: 4, color: theme.text.secondary }]}>
         ℹ️ Puedes importar hasta 200 canciones por playlist
       </Text>
-      <View style={styles.inputContainer}>
+      <View style={[styles.inputContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
         <Ionicons name="list" size={20} color="#ff0000" style={styles.inputIcon} />
         <TextInput
-          style={styles.input}
+          style={[styles.input, { color: theme.text.primary }]}
           placeholder="https://youtube.com/playlist?list=..."
-          placeholderTextColor={QuadrangularTheme.text.disabled}
+          placeholderTextColor={theme.text.disabled}
           value={playlistUrl}
           onChangeText={setPlaylistUrl}
           autoCapitalize="none"
@@ -911,10 +912,10 @@ export default function LibraryScreen() {
 
       {/* Mode Selection */}
       <View style={styles.modeSelectionContainer}>
-        <Text style={styles.modeLabel}>Modo de Importación:</Text>
+        <Text style={[styles.modeLabel, { color: theme.text.primary }]}>Modo de Importación:</Text>
         
         <TouchableOpacity
-          style={styles.radioOption}
+          style={[styles.radioOption, { backgroundColor: theme.background.secondary }]}
           onPress={() => setBulkMode('add_only')}
           disabled={importing}
         >
@@ -922,13 +923,13 @@ export default function LibraryScreen() {
             {bulkMode === 'add_only' && <View style={styles.radioSelected} />}
           </View>
           <View style={styles.radioTextContainer}>
-            <Text style={styles.radioText}>Solo agregar canciones</Text>
-            <Text style={styles.radioSubtext}>Importa las canciones sin vincular la playlist</Text>
+            <Text style={[styles.radioText, { color: theme.text.primary }]}>Solo agregar canciones</Text>
+            <Text style={[styles.radioSubtext, { color: theme.text.secondary }]}>Importa las canciones sin vincular la playlist</Text>
           </View>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.radioOption}
+          style={[styles.radioOption, { backgroundColor: theme.background.secondary }]}
           onPress={() => setBulkMode('link')}
           disabled={importing}
         >
@@ -936,8 +937,8 @@ export default function LibraryScreen() {
             {bulkMode === 'link' && <View style={styles.radioSelected} />}
           </View>
           <View style={styles.radioTextContainer}>
-            <Text style={styles.radioText}>Vincular Playlist</Text>
-            <Text style={styles.radioSubtext}>Sincroniza automáticamente nuevas canciones</Text>
+            <Text style={[styles.radioText, { color: theme.text.primary }]}>Vincular Playlist</Text>
+            <Text style={[styles.radioSubtext, { color: theme.text.secondary }]}>Sincroniza automáticamente nuevas canciones</Text>
             <Text style={styles.radioWarning}>⚠️ La playlist debe ser pública o sin listar</Text>
           </View>
         </TouchableOpacity>
@@ -957,7 +958,7 @@ export default function LibraryScreen() {
           </>
         )}
       </TouchableOpacity>
-      <Text style={styles.helpText}>
+      <Text style={[styles.helpText, { color: theme.text.secondary }]}>
         💡 {bulkMode === 'link' ? 'Recibirás notificaciones de nuevas canciones' : 'Las canciones se agregarán a tu biblioteca'}
       </Text>
     </View>
@@ -970,7 +971,7 @@ export default function LibraryScreen() {
       : item.metadata.suggested_tags || [];
 
     return (
-      <View style={styles.songCard}>
+      <View style={[styles.songCard, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
         <TouchableOpacity
           style={styles.songCardContent}
           onPress={() => handleOpenSongDetails(item)}
@@ -986,11 +987,11 @@ export default function LibraryScreen() {
               }
             />
             <View style={styles.songInfo}>
-              <Text style={styles.songTitle} numberOfLines={1}>
+              <Text style={[styles.songTitle, { color: theme.text.primary }]} numberOfLines={1}>
                 {item.metadata.title}
               </Text>
               {item.metadata.artist && (
-                <Text style={styles.songArtist} numberOfLines={1}>
+                <Text style={[styles.songArtist, { color: theme.text.secondary }]} numberOfLines={1}>
                   {item.metadata.artist}
                 </Text>
               )}
@@ -1021,9 +1022,9 @@ export default function LibraryScreen() {
               </View>
             )}
             {item.metadata.bpm && (
-              <View style={styles.metadataTag}>
-                <Ionicons name="pulse" size={12} color={QuadrangularTheme.text.secondary} />
-                <Text style={styles.metadataText}>{item.metadata.bpm} BPM</Text>
+              <View style={[styles.metadataTag, { backgroundColor: theme.background.card, borderColor: theme.background.card }]}>
+                <Ionicons name="pulse" size={12} color={theme.text.secondary} />
+                <Text style={[styles.metadataText, { color: theme.text.secondary }]}>{item.metadata.bpm} BPM</Text>
               </View>
             )}
             {item.metadata.mood && (
@@ -1049,13 +1050,13 @@ export default function LibraryScreen() {
           {displayTags.length > 0 && (
             <View style={styles.tagsContainer}>
               {displayTags.slice(0, 4).map((tag, index) => (
-                <View key={index} style={styles.tagBadge}>
-                  <Text style={styles.tagText}>{tag}</Text>
+                <View key={index} style={[styles.tagBadge, { backgroundColor: theme.background.card, borderColor: theme.background.card }]}>
+                  <Text style={[styles.tagText, { color: theme.text.secondary }]}>{tag}</Text>
                 </View>
               ))}
               {displayTags.length > 4 && (
-                <View style={styles.tagBadge}>
-                  <Text style={styles.tagText}>+{displayTags.length - 4}</Text>
+                <View style={[styles.tagBadge, { backgroundColor: theme.background.card, borderColor: theme.background.card }]}>
+                  <Text style={[styles.tagText, { color: theme.text.secondary }]}>+{displayTags.length - 4}</Text>
                 </View>
               )}
             </View>
@@ -1083,22 +1084,22 @@ export default function LibraryScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
+      <View style={[styles.centerContainer, { backgroundColor: theme.background.primary }]}>
         <ActivityIndicator size="large" color={QuadrangularTheme.purple} />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.background.primary }]}>
       <OfflineStatusBanner />
 
       {/* Linked Playlist Banner */}
       {hasLinkedPlaylist && !syncUpdates && (
-        <View style={styles.linkedPlaylistBanner}>
+        <View style={[styles.linkedPlaylistBanner, { backgroundColor: theme.background.secondary, borderBottomColor: theme.background.card }]}>
           <View style={styles.linkedPlaylistContent}>
             <Ionicons name="link" size={20} color={QuadrangularTheme.purple} />
-            <Text style={styles.linkedPlaylistText} numberOfLines={1}>
+            <Text style={[styles.linkedPlaylistText, { color: theme.text.primary }]} numberOfLines={1}>
               {linkedPlaylistName}
             </Text>
           </View>
@@ -1106,17 +1107,17 @@ export default function LibraryScreen() {
             style={styles.unlinkButton}
             onPress={handleUnlinkPlaylist}
           >
-            <Ionicons name="close-circle-outline" size={20} color={QuadrangularTheme.text.secondary} />
+            <Ionicons name="close-circle-outline" size={20} color={theme.text.secondary} />
           </TouchableOpacity>
         </View>
       )}
 
       {/* Sync Banner */}
       {syncUpdates > 0 && (
-        <View style={styles.syncBanner}>
+        <View style={[styles.syncBanner, { backgroundColor: theme.background.secondary, borderBottomColor: theme.background.card }]}>
           <View style={styles.syncBannerContent}>
             <Ionicons name="sync" size={20} color={QuadrangularTheme.purple} />
-            <Text style={styles.syncBannerText}>
+            <Text style={[styles.syncBannerText, { color: theme.text.primary }]}>
               Hay {syncUpdates} canciones nuevas en tu playlist vinculada
             </Text>
           </View>
@@ -1144,16 +1145,16 @@ export default function LibraryScreen() {
             setTimeout(() => setDebugTapCount(0), 2000);
           }}
         >
-          <Ionicons name="search" size={20} color={QuadrangularTheme.text.secondary} style={styles.searchIcon} />
+          <Ionicons name="search" size={20} color={theme.text.secondary} style={styles.searchIcon} />
         </TouchableOpacity>
 
       {/* Search Bar */}
-      <View style={styles.searchBarContainer}>
-        <Ionicons name="search" size={20} color={QuadrangularTheme.text.secondary} style={styles.searchIcon} />
+      <View style={[styles.searchBarContainer, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}>
+        <Ionicons name="search" size={20} color={theme.text.secondary} style={styles.searchIcon} />
         <TextInput
-          style={styles.searchBar}
+          style={[styles.searchBar, { color: theme.text.primary }]}
           placeholder="Buscar por nombre, artista, etiquetas o descripción..."
-          placeholderTextColor={QuadrangularTheme.text.disabled}
+          placeholderTextColor={theme.text.disabled}
           value={searchQuery}
           onChangeText={handleSearch}
           returnKeyType="search"
@@ -1161,7 +1162,7 @@ export default function LibraryScreen() {
         {searching && <ActivityIndicator size="small" color={QuadrangularTheme.purple} />}
         {searchQuery.length > 0 && !searching && (
           <TouchableOpacity onPress={() => handleSearch('')}>
-            <Ionicons name="close-circle" size={20} color={QuadrangularTheme.text.secondary} />
+            <Ionicons name="close-circle" size={20} color={theme.text.secondary} />
           </TouchableOpacity>
         )}
       </View>
@@ -1179,11 +1180,11 @@ export default function LibraryScreen() {
 
       {filteredSongs.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="musical-notes" size={64} color={QuadrangularTheme.text.disabled} />
-          <Text style={styles.emptyText}>
+          <Ionicons name="musical-notes" size={64} color={theme.text.disabled} />
+          <Text style={[styles.emptyText, { color: theme.text.primary }]}>
             {searchQuery ? 'No se encontraron canciones' : Texts.library.empty}
           </Text>
-          <Text style={styles.emptySubtext}>
+          <Text style={[styles.emptySubtext, { color: theme.text.secondary }]}>
             {searchQuery ? 'Intenta con otros términos de búsqueda' : Texts.library.emptySubtitle}
           </Text>
         </View>
@@ -1210,16 +1211,16 @@ export default function LibraryScreen() {
         transparent={false}
         onRequestClose={() => setShowImportModal(false)}
       >
-        <View style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Agregar a Biblioteca</Text>
+        <View style={[styles.modalContainer, { backgroundColor: theme.background.primary }]}>
+          <View style={[styles.modalHeader, { backgroundColor: theme.background.secondary, borderBottomColor: theme.background.card }]}>
+            <Text style={[styles.modalTitle, { color: theme.text.primary }]}>Agregar a Biblioteca</Text>
             <TouchableOpacity onPress={() => setShowImportModal(false)}>
-              <Ionicons name="close" size={28} color={QuadrangularTheme.text.primary} />
+              <Ionicons name="close" size={28} color={theme.text.primary} />
             </TouchableOpacity>
           </View>
 
           {/* Tabs */}
-          <View style={styles.tabsContainer}>
+          <View style={[styles.tabsContainer, { backgroundColor: theme.background.secondary }]}>
             <TouchableOpacity
               style={[styles.tab, activeTab === 'individual' && styles.tabActive]}
               onPress={() => setActiveTab('individual')}
@@ -1227,9 +1228,9 @@ export default function LibraryScreen() {
               <Ionicons
                 name="musical-note"
                 size={20}
-                color={activeTab === 'individual' ? QuadrangularTheme.purple : QuadrangularTheme.text.secondary}
+                color={activeTab === 'individual' ? QuadrangularTheme.purple : theme.text.secondary}
               />
-              <Text style={[styles.tabText, activeTab === 'individual' && styles.tabTextActive]}>
+              <Text style={[styles.tabText, activeTab === 'individual' && styles.tabTextActive, { color: activeTab === 'individual' ? QuadrangularTheme.purple : theme.text.secondary }]}>
                 Cola de URLs
               </Text>
             </TouchableOpacity>
@@ -1241,9 +1242,9 @@ export default function LibraryScreen() {
               <Ionicons
                 name="list"
                 size={20}
-                color={activeTab === 'bulk' ? QuadrangularTheme.purple : QuadrangularTheme.text.secondary}
+                color={activeTab === 'bulk' ? QuadrangularTheme.purple : theme.text.secondary}
               />
-              <Text style={[styles.tabText, activeTab === 'bulk' && styles.tabTextActive]}>
+              <Text style={[styles.tabText, activeTab === 'bulk' && styles.tabTextActive, { color: activeTab === 'bulk' ? QuadrangularTheme.purple : theme.text.secondary }]}>
                 Carga Masiva
               </Text>
             </TouchableOpacity>
@@ -1264,11 +1265,11 @@ export default function LibraryScreen() {
         transparent={false}
         onRequestClose={() => setShowDetailModal(false)}
       >
-        <View style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Detalles de la Canción</Text>
+        <View style={[styles.modalContainer, { backgroundColor: theme.background.primary }]}>
+          <View style={[styles.modalHeader, { backgroundColor: theme.background.secondary, borderBottomColor: theme.background.card }]}>
+            <Text style={[styles.modalTitle, { color: theme.text.primary }]}>Detalles de la Canción</Text>
             <TouchableOpacity onPress={() => setShowDetailModal(false)}>
-              <Ionicons name="close" size={28} color={QuadrangularTheme.text.primary} />
+              <Ionicons name="close" size={28} color={theme.text.primary} />
             </TouchableOpacity>
           </View>
 
@@ -1276,26 +1277,26 @@ export default function LibraryScreen() {
             {selectedSong && (
               <>
                 <View style={styles.detailSection}>
-                  <Text style={styles.detailTitle}>{selectedSong.metadata.title}</Text>
+                  <Text style={[styles.detailTitle, { color: theme.text.primary }]}>{selectedSong.metadata.title}</Text>
                   {selectedSong.metadata.artist && (
-                    <Text style={styles.detailArtist}>{selectedSong.metadata.artist}</Text>
+                    <Text style={[styles.detailArtist, { color: theme.text.secondary }]}>{selectedSong.metadata.artist}</Text>
                   )}
                 </View>
 
                 <View style={styles.detailSection}>
-                  <Text style={styles.detailLabel}>Etiquetas</Text>
+                  <Text style={[styles.detailLabel, { color: theme.text.primary }]}>Etiquetas</Text>
                   
                   {/* Current tags as chips */}
                   {editedTags.length > 0 && (
                     <View style={styles.currentTagsWrapper}>
                       {editedTags.map((tag, index) => (
-                        <View key={index} style={styles.tagChip}>
-                          <Text style={styles.tagChipText}>{tag}</Text>
+                        <View key={index} style={[styles.tagChip, { backgroundColor: theme.background.card }]}>
+                          <Text style={[styles.tagChipText, { color: theme.text.primary }]}>{tag}</Text>
                           <TouchableOpacity
                             onPress={() => handleRemoveTag(tag)}
                             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                           >
-                            <Ionicons name="close-circle" size={18} color={QuadrangularTheme.text.secondary} />
+                            <Ionicons name="close-circle" size={18} color={theme.text.secondary} />
                           </TouchableOpacity>
                         </View>
                       ))}
@@ -1303,11 +1304,11 @@ export default function LibraryScreen() {
                   )}
                   
                   {/* Add new tag input */}
-                  <View style={styles.addTagContainer}>
+                  <View style={[styles.addTagContainer, { backgroundColor: theme.background.card }]}>
                     <TextInput
-                      style={styles.tagInput}
+                      style={[styles.tagInput, { color: theme.text.primary }]}
                       placeholder="Agregar etiqueta..."
-                      placeholderTextColor={QuadrangularTheme.text.disabled}
+                      placeholderTextColor={theme.text.disabled}
                       value={newTag}
                       onChangeText={setNewTag}
                       onSubmitEditing={handleAddTag}
@@ -1317,27 +1318,27 @@ export default function LibraryScreen() {
                       onPress={handleAddTag}
                       disabled={!newTag.trim()}
                     >
-                      <Ionicons name="add-circle" size={28} color={newTag.trim() ? QuadrangularTheme.purple : QuadrangularTheme.text.disabled} />
+                      <Ionicons name="add-circle" size={28} color={newTag.trim() ? QuadrangularTheme.purple : theme.text.disabled} />
                     </TouchableOpacity>
                   </View>
                   
                   {selectedSong.metadata.suggested_tags && selectedSong.metadata.suggested_tags.length > 0 && (
                     <View style={styles.suggestedTagsContainer}>
-                      <Text style={styles.suggestedTagsLabel}>Sugerencias de IA:</Text>
+                      <Text style={[styles.suggestedTagsLabel, { color: theme.text.secondary }]}>Sugerencias de IA:</Text>
                       <View style={styles.suggestedTagsWrapper}>
                         {selectedSong.metadata.suggested_tags
                           .filter(tag => !editedTags.includes(tag))
                           .map((tag, index) => (
                             <TouchableOpacity
                               key={index}
-                              style={styles.suggestedTagBadge}
+                              style={[styles.suggestedTagBadge, { backgroundColor: theme.background.secondary, borderColor: QuadrangularTheme.purple + '40' }]}
                               onPress={() => {
                                 if (!editedTags.includes(tag)) {
                                   setEditedTags([...editedTags, tag]);
                                 }
                               }}
                             >
-                              <Text style={styles.suggestedTagText}>{tag}</Text>
+                              <Text style={[styles.suggestedTagText, { color: theme.text.primary }]}>{tag}</Text>
                               <Ionicons name="add-circle-outline" size={14} color={QuadrangularTheme.purple} />
                             </TouchableOpacity>
                           ))}
@@ -1349,27 +1350,31 @@ export default function LibraryScreen() {
                 <View style={styles.metadataRow}>
                   <View style={styles.metadataColumn}>
                     <View style={styles.fieldHeader}>
-                      <Text style={styles.detailLabel}>BPM</Text>
+                      <Text style={[styles.detailLabel, { color: theme.text.primary }]}>BPM</Text>
                       <View style={styles.switchContainer}>
-                        <Text style={styles.switchLabel}>Manual</Text>
+                        <Text style={[styles.switchLabel, { color: theme.text.secondary }]}>Manual</Text>
                         <Switch
                           value={manualBpmEdit}
                           onValueChange={setManualBpmEdit}
-                          trackColor={{ false: QuadrangularTheme.background.card, true: QuadrangularTheme.purple + '60' }}
-                          thumbColor={manualBpmEdit ? QuadrangularTheme.purple : QuadrangularTheme.text.disabled}
+                          trackColor={{ false: theme.background.card, true: QuadrangularTheme.purple + '60' }}
+                          thumbColor={manualBpmEdit ? QuadrangularTheme.purple : theme.text.disabled}
                         />
                       </View>
                     </View>
                     <TextInput
-                      style={[styles.smallInput, !manualBpmEdit && styles.inputDisabled]}
+                      style={[
+                        styles.smallInput,
+                        { backgroundColor: theme.background.secondary, borderColor: theme.background.card, color: theme.text.primary },
+                        !manualBpmEdit && { backgroundColor: theme.background.card + '40', color: theme.text.disabled }
+                      ]}
                       placeholder="120"
-                      placeholderTextColor={QuadrangularTheme.text.disabled}
+                      placeholderTextColor={theme.text.disabled}
                       value={editedBpm}
                       onChangeText={setEditedBpm}
                       keyboardType="number-pad"
                       editable={manualBpmEdit}
                     />
-                    <Text style={styles.helpTextSmall}>
+                    <Text style={[styles.helpTextSmall, { color: theme.text.disabled }]}>
                       {manualBpmEdit 
                         ? 'Edición manual activada'
                         : 'La IA ajusta BPM automáticamente'}
@@ -1378,12 +1383,12 @@ export default function LibraryScreen() {
                   
                   <View style={styles.metadataColumn}>
                     <View style={styles.fieldHeader}>
-                      <Text style={styles.detailLabel}>Tono</Text>
+                      <Text style={[styles.detailLabel, { color: theme.text.primary }]}>Tono</Text>
                     </View>
                     <TextInput
-                      style={styles.smallInput}
+                      style={[styles.smallInput, { backgroundColor: theme.background.secondary, borderColor: theme.background.card, color: theme.text.primary }]}
                       placeholder="C, G, Am"
-                      placeholderTextColor={QuadrangularTheme.text.disabled}
+                      placeholderTextColor={theme.text.disabled}
                       value={editedKey}
                       onChangeText={setEditedKey}
                     />
@@ -1391,17 +1396,19 @@ export default function LibraryScreen() {
                 </View>
 
                 <View style={styles.detailSection}>
-                  <Text style={styles.detailLabel}>Velocidad</Text>
+                  <Text style={[styles.detailLabel, { color: theme.text.primary }]}>Velocidad</Text>
                   <View style={styles.moodButtons}>
                     <TouchableOpacity
                       style={[
                         styles.moodButton,
+                        { backgroundColor: theme.background.secondary, borderColor: theme.background.card },
                         editedMood === 'Fast/High-Energy' && styles.moodButtonActive,
                       ]}
                       onPress={() => setEditedMood('Fast/High-Energy')}
                     >
                       <Text style={[
                         styles.moodButtonText,
+                        { color: theme.text.primary },
                         editedMood === 'Fast/High-Energy' && styles.moodButtonTextActive,
                       ]}>
                         Rápida
@@ -1410,12 +1417,14 @@ export default function LibraryScreen() {
                     <TouchableOpacity
                       style={[
                         styles.moodButton,
+                        { backgroundColor: theme.background.secondary, borderColor: theme.background.card },
                         editedMood === 'Slow/Intimate' && styles.moodButtonActive,
                       ]}
                       onPress={() => setEditedMood('Slow/Intimate')}
                     >
                       <Text style={[
                         styles.moodButtonText,
+                        { color: theme.text.primary },
                         editedMood === 'Slow/Intimate' && styles.moodButtonTextActive,
                       ]}>
                         Lenta
@@ -1425,15 +1434,16 @@ export default function LibraryScreen() {
                 </View>
 
                 <View style={styles.detailSection}>
-                  <Text style={styles.detailLabel}>Tema</Text>
+                  <Text style={[styles.detailLabel, { color: theme.text.primary }]}>Tema</Text>
                   <TouchableOpacity
-                    style={styles.themePreview}
+                    style={[styles.themePreview, { backgroundColor: theme.background.secondary, borderColor: theme.background.card }]}
                     onPress={() => setShowThemeModal(true)}
                   >
                     <Text 
                       style={[
                         styles.themePreviewText,
-                        !editedTheme && styles.themePreviewPlaceholder
+                        { color: theme.text.primary },
+                        !editedTheme && { color: theme.text.disabled }
                       ]}
                       numberOfLines={2}
                     >
@@ -1476,13 +1486,13 @@ export default function LibraryScreen() {
           onPress={() => setShowThemeModal(false)}
         >
           <TouchableOpacity 
-            style={styles.themeModalContent}
+            style={[styles.themeModalContent, { backgroundColor: theme.background.secondary }]}
             activeOpacity={1}
           >
             <View style={styles.themeModalHeader}>
-              <Text style={styles.themeModalTitle}>Editar Tema</Text>
+              <Text style={[styles.themeModalTitle, { color: theme.text.primary }]}>Editar Tema</Text>
               <TouchableOpacity onPress={() => setShowThemeModal(false)}>
-                <Ionicons name="close-circle" size={28} color={QuadrangularTheme.text.secondary} />
+                <Ionicons name="close-circle" size={28} color={theme.text.secondary} />
               </TouchableOpacity>
             </View>
             <ScrollView 
@@ -1490,9 +1500,9 @@ export default function LibraryScreen() {
               keyboardShouldPersistTaps="handled"
             >
               <TextInput
-                style={styles.themeModalInput}
+                style={[styles.themeModalInput, { backgroundColor: theme.background.card, color: theme.text.primary }]}
                 placeholder="Escribe el tema de la canción...\n\nEjemplo: Adoración y alabanza a Dios, Gratitud por su amor"
-                placeholderTextColor={QuadrangularTheme.text.disabled}
+                placeholderTextColor={theme.text.disabled}
                 value={editedTheme}
                 onChangeText={setEditedTheme}
                 multiline
@@ -1519,19 +1529,19 @@ export default function LibraryScreen() {
         onRequestClose={() => setShowCreateModal(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { backgroundColor: theme.background.secondary }]}>
             <Ionicons name="list" size={48} color={QuadrangularTheme.purple} />
-            <Text style={styles.confirmModalTitle}>Crear Lista desde Canción</Text>
-            <Text style={styles.modalSubtitle}>
+            <Text style={[styles.confirmModalTitle, { color: theme.text.primary }]}>Crear Lista desde Canción</Text>
+            <Text style={[styles.modalSubtitle, { color: theme.text.secondary }]}>
               Se creará una nueva lista de adoración comenzando con:
             </Text>
-            <Text style={styles.modalSongTitle}>{songForSetlist?.metadata.title}</Text>
+            <Text style={[styles.modalSongTitle, { color: theme.text.primary }]}>{songForSetlist?.metadata.title}</Text>
             <View style={styles.modalButtons}>
               <TouchableOpacity
-                style={[styles.modalButton, styles.modalButtonCancel]}
+                style={[styles.modalButton, styles.modalButtonCancel, { backgroundColor: theme.background.card, borderColor: theme.text.disabled }]}
                 onPress={() => setShowCreateModal(false)}
               >
-                <Text style={styles.modalButtonTextCancel}>Cancelar</Text>
+                <Text style={[styles.modalButtonTextCancel, { color: theme.text.primary }]}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalButton, styles.modalButtonConfirm]}
@@ -1545,47 +1555,14 @@ export default function LibraryScreen() {
       </Modal>
 
       {/* Custom Alert Modal */}
-      <Modal
+      <CustomAlert
         visible={customAlert.visible}
-        animationType="fade"
-        transparent
-        onRequestClose={hideCustomAlert}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.customAlertContent}>
-            {customAlert.icon && (
-              <Ionicons name={customAlert.icon as any} size={48} color={QuadrangularTheme.purple} />
-            )}
-            <Text style={styles.customAlertTitle}>{customAlert.title}</Text>
-            <Text style={styles.customAlertMessage}>{customAlert.message}</Text>
-            <View style={styles.customAlertButtons}>
-              {customAlert.buttons.map((button, index) => (
-                <TouchableOpacity
-                  key={index}
-                  style={[
-                    styles.customAlertButton,
-                    button.style === 'cancel' && styles.customAlertButtonCancel,
-                    button.style === 'destructive' && styles.customAlertButtonDestructive,
-                  ]}
-                  onPress={() => {
-                    hideCustomAlert();
-                    button.onPress?.();
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.customAlertButtonText,
-                      button.style === 'cancel' && styles.customAlertButtonTextCancel,
-                    ]}
-                  >
-                    {button.text}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        </View>
-      </Modal>
+        title={customAlert.title}
+        message={customAlert.message}
+        buttons={customAlert.buttons}
+        icon={customAlert.icon}
+        onDismiss={hideCustomAlert}
+      />
 
       {/* Import Progress Modal */}
       <ImportProgressModal
@@ -2308,57 +2285,6 @@ const styles = StyleSheet.create({
   },
   unlinkButton: {
     padding: 4,
-  },
-  customAlertContent: {
-    backgroundColor: QuadrangularTheme.background.card,
-    borderRadius: 16,
-    padding: 24,
-    width: '85%',
-    maxWidth: 400,
-    alignItems: 'center',
-    gap: 16,
-  },
-  customAlertTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: QuadrangularTheme.text.primary,
-    textAlign: 'center',
-  },
-  customAlertMessage: {
-    fontSize: 15,
-    color: QuadrangularTheme.text.secondary,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-  customAlertButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    width: '100%',
-    marginTop: 8,
-  },
-  customAlertButton: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: QuadrangularTheme.purple,
-    alignItems: 'center',
-  },
-  customAlertButtonCancel: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: QuadrangularTheme.text.secondary,
-  },
-  customAlertButtonDestructive: {
-    backgroundColor: '#E53E3E',
-  },
-  customAlertButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#fff',
-  },
-  customAlertButtonTextCancel: {
-    color: QuadrangularTheme.text.secondary,
   },
   themePreview: {
     flexDirection: 'row',
