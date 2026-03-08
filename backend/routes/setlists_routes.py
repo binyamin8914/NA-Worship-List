@@ -167,6 +167,7 @@ async def get_setlist_detail(
             block_with_songs = {
                 'type': block.get('type'),
                 'title': block.get('title'),  # Incluir título personalizado
+                'color': block.get('color'),  # Incluir color asignado
                 'blockKey': block.get('blockKey'),
                 'songs': []
             }
