@@ -56,7 +56,7 @@ async def process_single_song(
             description=result['analysis'].get('song_description', 'Canción de adoración'),
             embedding=result['embedding'],
             suggested_tags=result['analysis'].get('tags', ['Adoración']),
-            tags=None
+            tags=result['analysis'].get('tags', ['Adoración'])  # Start with AI tags active
         )
         
         song = Song(

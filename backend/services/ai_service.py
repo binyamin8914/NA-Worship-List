@@ -46,12 +46,64 @@ async def analyze_song_with_ai(title: str, lyrics: str, description: str) -> Dic
 Proporciona tu análisis como un objeto JSON con estos campos:
 
 - song_description: Una descripción detallada en español (2-3 oraciones) explicando de qué trata la canción, su mensaje principal, qué dice sobre Dios, y el propósito de adoración que cumple
-- bpm: pulsaciones por minuto estimadas (número entero entre 60-180). Sé MUY preciso:
-  * Canciones LENTAS/ÍNTIMAS (adoración suave, contemplativa, momentos de intimidad): 60-90 BPM
-  * Canciones MEDIAS (alabanza moderada): 91-110 BPM  
-  * Canciones RÁPIDAS/ENERGÉTICAS (alabanza festiva, celebración): 111-180 BPM
-  * IMPORTANTE: Si la canción es claramente lenta, íntima o suave, NO asignes BPM mayor a 90
-- key: tonalidad musical en la que se toca ORIGINALMENTE la canción en el video. Formato: usar notación anglosajona con bemoles y sostenidos: "C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#", "Gb", "G", "G#", "Ab", "A", "A#", "Bb", "B". También puede incluir menor: "Am", "Em", "Dm", etc. Sé preciso al identificar el tono original.
+- bpm: ⚠️ CRÍTICO - MÁXIMA PRECISIÓN REQUERIDA ⚠️
+  Pulsaciones por minuto (número entero entre 60-180). Este campo es EXTREMADAMENTE IMPORTANTE para la funcionalidad de la app.
+  
+  INSTRUCCIONES RIGUROSAS PARA BPM:
+  1. Analiza el TEMPO REAL del audio/video basándote en:
+     - Velocidad del ritmo de batería (si existe)
+     - Patrón de acordes de la guitarra/piano
+     - Velocidad de repetición de frases melódicas
+     - Tempo general percibido al escuchar
+  
+  2. Categorías ESTRICTAS:
+     * 60-70 BPM: Baladas muy lentas, adoración contemplativa profunda
+     * 71-85 BPM: Canciones lentas/íntimas típicas, adoración suave
+     * 86-100 BPM: Tempo medio-lento, adoración reflexiva
+     * 101-115 BPM: Tempo medio, alabanza moderada
+     * 116-135 BPM: Canciones energéticas, alabanza festiva
+     * 136-180 BPM: Muy rápidas, celebración intensa
+  
+  3. EJEMPLOS REFERENCIALES:
+     - "Reckless Love" (Cory Asbury): ~67 BPM (lenta)
+     - "What A Beautiful Name" (Hillsong): ~68 BPM (lenta)
+     - "Oceans" (Hillsong): ~77 BPM (lenta)
+     - "Goodness of God" (Bethel): ~72 BPM (lenta)
+     - "Build My Life" (Housefires): ~72 BPM (lenta)
+     - "Way Maker": ~129 BPM (rápida)
+     - "Surrounded": ~80 BPM (lenta)
+  
+  4. ⚠️ VALIDACIÓN FINAL: Antes de responder, pregúntate:
+     - ¿Esta canción se siente lenta y contemplativa? → 60-85 BPM
+     - ¿Esta canción es moderada? → 86-115 BPM
+     - ¿Esta canción es energética y rápida? → 116-180 BPM
+  
+  NO ADIVINES. Si tienes duda, sé conservador y ajusta hacia el rango más apropiado basándote en el "feeling" general de la canción.
+
+- key: ⚠️ CRÍTICO - MÁXIMA PRECISIÓN REQUERIDA ⚠️
+  Tonalidad musical ORIGINAL en la que se toca la canción en el video/audio. Este campo es EXTREMADAMENTE IMPORTANTE.
+  
+  INSTRUCCIONES RIGUROSAS PARA KEY:
+  1. Identifica el TONO ORIGINAL del video/audio analizando:
+     - El acorde de inicio/resolución (tónica)
+     - Los acordes principales de la progresión
+     - La nota más grave/estable de la melodía
+     - Referencias en la descripción o título del video
+  
+  2. FORMATO EXACTO (notación anglosajona):
+     - Mayores: C, C#, Db, D, D#, Eb, E, F, F#, Gb, G, G#, Ab, A, A#, Bb, B
+     - Menores: Am, A#m, Bbm, Bm, Cm, C#m, Dm, D#m, Ebm, Em, Fm, F#m, Gm, G#m, Abm
+  
+  3. VALIDACIÓN:
+     - Si la canción suena alegre/brillante → probablemente tonalidad MAYOR
+     - Si suena melancólica/contemplativa → podría ser MENOR
+     - Prioriza los tonos más comunes en música cristiana: G, C, D, A, E, Am, Em, Dm
+  
+  4. ⚠️ NO uses notaciones incorrectas como "C Major", "D minor", "Sol", etc.
+     Formato correcto: "D" (mayor) o "Dm" (menor)
+  
+  NO ADIVINES. Si no puedes determinar con certeza, usa los tonos más comunes: C, G, D, A, Am, Em.
+
 - mood: OBLIGATORIO usar uno de estos: "Fast/High-Energy" (canción rápida/enérgica, BPM > 110) o "Slow/Intimate" (canción lenta/íntima, BPM < 91). IMPORTANTE: Esto es INDEPENDIENTE del contenido teológico, se refiere solo al ritmo/energía de la canción.
 - theme: tema teológico principal en español, máximo 5 palabras (ej: "Santidad y gloria de Dios", "Gracia redentora", "Intimidad en adoración")
 - theme_keywords: lista de 4-6 palabras clave teológicas en español que describen el contenido
@@ -60,7 +112,7 @@ Proporciona tu análisis como un objeto JSON con estos campos:
 REGLAS IMPORTANTES:
 1. "song_description" DEBE ser detallada, específica y en español (2-3 oraciones)
 2. "mood" se refiere SOLO al ritmo/energía: "Fast/High-Energy" o "Slow/Intimate"
-3. "bpm" DEBE ser realista: canciones lentas/íntimas = 60-90, medias = 91-110, rápidas = 111-180
+3. ⚠️ "bpm" y "key" son CRÍTICOS - usa MÁXIMA PRECISIÓN posible, son datos fundamentales para la app
 4. "tags" (MÍNIMO 3) se refieren al CONTENIDO TEOLÓGICO, no al ritmo. Ejemplos:
    - Canción rápida sobre gracia = mood: "Fast/High-Energy", bpm: 130, tags: ["Gracia", "Salvación", "Gratitud"]
    - Canción lenta sobre guerra espiritual = mood: "Slow/Intimate", bpm: 75, tags: ["Guerra Espiritual", "Poder de Dios", "Fe"]

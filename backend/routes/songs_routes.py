@@ -59,7 +59,7 @@ async def import_song_from_youtube(
             description=result['analysis'].get('song_description', 'Canción de adoración'),
             embedding=result['embedding'],
             suggested_tags=result['analysis'].get('tags', ['Adoración']),
-            tags=None  # User tags start as None, will be set by manual editing
+            tags=result['analysis'].get('tags', ['Adoración'])  # Start with AI tags active
         )
         
         song = Song(

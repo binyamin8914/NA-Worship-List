@@ -169,6 +169,7 @@ async def get_setlist_detail(
                 'title': block.get('title'),  # Incluir título personalizado
                 'color': block.get('color'),  # Incluir color asignado
                 'blockKey': block.get('blockKey'),
+                'useIndividualReasons': block.get('useIndividualReasons', False),  # Incluir modo de motivos individuales
                 'songs': []
             }
             
@@ -177,6 +178,7 @@ async def get_setlist_detail(
                 # Handle both formats: {"id": "xxx", "customKey": null} or "xxx"
                 song_id = song_ref.get('id') if isinstance(song_ref, dict) else song_ref
                 custom_key = song_ref.get('customKey') if isinstance(song_ref, dict) else None
+                individual_reason = song_ref.get('individualReason') if isinstance(song_ref, dict) else None
                 
                 logger.info(f"Fetching song: {song_id}")
                 
@@ -200,7 +202,8 @@ async def get_setlist_detail(
                                 'mood': metadata.get('mood'),
                                 'theme': metadata.get('theme'),
                             },
-                            'customKey': custom_key
+                            'customKey': custom_key,
+                            'individualReason': individual_reason  # Incluir motivo individual
                         })
                     else:
                         # Song was deleted, log warning but don't fail
