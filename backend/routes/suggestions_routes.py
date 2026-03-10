@@ -33,22 +33,24 @@ async def get_ai_suggestions(
         
         for doc in songs_ref:
             song = doc.to_dict()
+            # Songs are stored with nested metadata object
+            metadata = song.get('metadata', {})
             # Full song data in correct format for frontend
             songs_data.append({
                 'id': doc.id,
                 'user_id': song.get('user_id'),
                 'metadata': {
-                    'title': song.get('title'),
-                    'artist': song.get('artist'),
-                    'youtube_url': song.get('youtube_url', ''),
-                    'bpm': song.get('bpm'),
-                    'key': song.get('key'),
-                    'mood': song.get('mood'),
-                    'theme': song.get('theme'),
-                    'lyrics': song.get('lyrics'),
-                    'description': song.get('description'),
-                    'tags': song.get('tags', []),
-                    'suggested_tags': song.get('suggested_tags', [])
+                    'title': metadata.get('title'),
+                    'artist': metadata.get('artist'),
+                    'youtube_url': metadata.get('youtube_url', ''),
+                    'bpm': metadata.get('bpm'),
+                    'key': metadata.get('key'),
+                    'mood': metadata.get('mood'),
+                    'theme': metadata.get('theme'),
+                    'lyrics': metadata.get('lyrics'),
+                    'description': metadata.get('description'),
+                    'tags': metadata.get('tags', []),
+                    'suggested_tags': metadata.get('suggested_tags', [])
                 },
                 'created_at': song.get('created_at'),
                 'updated_at': song.get('updated_at')
@@ -56,13 +58,13 @@ async def get_ai_suggestions(
             # Simplified format for AI analysis
             songs_for_ai.append({
                 'id': doc.id,
-                'title': song.get('title'),
-                'artist': song.get('artist'),
-                'bpm': song.get('bpm'),
-                'key': song.get('key'),
-                'mood': song.get('mood'),
-                'theme': song.get('theme'),
-                'tags': song.get('tags', []) + song.get('suggested_tags', [])
+                'title': metadata.get('title'),
+                'artist': metadata.get('artist'),
+                'bpm': metadata.get('bpm'),
+                'key': metadata.get('key'),
+                'mood': metadata.get('mood'),
+                'theme': metadata.get('theme'),
+                'tags': (metadata.get('tags') or []) + (metadata.get('suggested_tags') or [])
             })
         
         if not songs_data:
@@ -193,10 +195,11 @@ async def get_youtube_ai_suggestions(
         existing_songs = []
         for doc in songs_ref:
             song = doc.to_dict()
+            metadata = song.get('metadata', {})
             existing_songs.append({
-                'title': song.get('title'),
-                'artist': song.get('artist'),
-                'tags': song.get('tags', [])
+                'title': metadata.get('title'),
+                'artist': metadata.get('artist'),
+                'tags': (metadata.get('tags') or [])
             })
         
         context = request.context if request.context else "Adoración contemporánea en español"

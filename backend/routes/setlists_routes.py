@@ -114,6 +114,8 @@ async def get_setlists(user: Dict[str, Any] = Depends(verify_firebase_token)):
             for block in setlist_data.get('blocks', []):
                 normalized_block = {
                     'type': block.get('type'),
+                    'title': block.get('title'),
+                    'color': block.get('color'),
                     'songs': []
                 }
                 
